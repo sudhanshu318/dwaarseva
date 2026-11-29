@@ -26,4 +26,8 @@ window.DWAARSEVA = {
   phone: "+91 91487 02403",
   email: "dwaarseva@gmail.com",
   formspree: "https://formspree.io/f/xdegagbk",
+
+  // PLACEHOLDER: paste your hosted payment link (Razorpay / Stripe / PayPal). Used by landing.html.
+  // In the provider dashboard, set the "after payment" redirect to https://dwaarseva.com/thank-you.html
+  paymentLink: "",
 };

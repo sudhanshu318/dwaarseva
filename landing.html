@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>Book a Verified Maid, Cook or Driver | Dwaarseva</title>
+  <meta name="description" content="Book verified, trained maids, cooks and drivers for your home in minutes. Daily, weekly or monthly plans with quick replacements." />
+  <link rel="canonical" href="https://dwaarseva.com/landing.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Book a Verified Maid, Cook or Driver | Dwaarseva" />
+  <meta property="og:description" content="Verified home help for your apartment. Book online in under 2 minutes." />
+  <meta property="og:url" content="https://dwaarseva.com/landing.html" />
+  <meta property="og:image" content="https://dwaarseva.com/icons/icon-180.png" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "name": "Dwaarseva",
+    "url": "https://dwaarseva.com/",
+    "logo": "https://dwaarseva.com/logo.svg",
+    "telephone": "+91 91487 02403",
+    "email": "dwaarseva@gmail.com",
+    "description": "Verified maids, cooks, drivers and delivery staff for apartments and communities."
+  }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- TRACKING PLACEHOLDERS: uncomment and replace the IDs.
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-XXXXXXXXXX');</script>
+  -->
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a href="index.html" class="brand" aria-label="Dwaarseva home"><img class="brand-logo" src="logo.svg" alt="" width="58" height="58" /><span class="brand-text">Dwaarseva</span></a>
+      <nav class="menu" aria-label="Main"><a href="#book" class="btn btn-small">Book now</a></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <p class="eyebrow">Home services for your community</p>
+          <h1>Verified home help, booked in 2 minutes.</h1>
+          <p class="lead">Trained and verified maids, cooks and drivers for your apartment. Choose a plan, pick a date, pay online, and we handle the rest.</p>
+          <div class="cta-row"><a href="#book" class="btn">Book now</a></div>
+          <ul class="hero-points">
+            <li>Background-verified staff</li>
+            <li>Daily, weekly or monthly plans</li>
+            <li>Quick replacements if someone is unavailable</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2>Simple prices</h2>
+        <p class="section-sub">Starting rates. Final price is confirmed when we match you with a provider.</p>
+        <table class="price-table">
+          <thead><tr><th scope="col">Service</th><th scope="col">Daily</th><th scope="col">Monthly</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Maid services</th><td>from ₹199</td><td>from ₹3,500</td></tr>
+            <tr><th scope="row">Cook</th><td>from ₹299</td><td>from ₹5,500</td></tr>
+            <tr><th scope="row">Driver</th><td>from ₹599</td><td>from ₹14,000</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="book" class="section">
+      <div class="container booking-wrap">
+        <h2>Book now</h2>
+        <p class="section-sub">Fill in your details, then you'll go to a secure payment page.</p>
+        <form id="lp-form" class="form" novalidate>
+          <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true" />
+          <input type="hidden" name="_subject" value="New Dwaarseva LANDING PAGE booking" />
+          <input type="hidden" name="source" id="lp-source" value="" />
+
+          <label for="lp-service">Service</label>
+          <select id="lp-service" name="service" required>
+            <option value="">Select a service</option>
+            <option>Maid services</option>
+            <option>Cook</option>
+            <option>Driver</option>
+          </select>
+          <label for="lp-plan">Plan</label>
+          <select id="lp-plan" name="plan" required>
+            <option>Daily</option><option>Weekly</option><option selected>Monthly</option>
+          </select>
+          <label for="lp-date">Start date</label>
+          <input id="lp-date" name="date" type="date" required />
+          <label for="lp-slot">Preferred time</label>
+          <select id="lp-slot" name="slot" required>
+            <option value="">Select a time slot</option>
+            <option>Morning (6am to 10am)</option>
+            <option>Late morning (10am to 1pm)</option>
+            <option>Afternoon (1pm to 5pm)</option>
+            <option>Evening (5pm to 9pm)</option>
+          </select>
+          <label for="lp-name">Full name</label>
+          <input id="lp-name" name="name" type="text" autocomplete="name" required />
+          <label for="lp-phone">Phone number</label>
+          <input id="lp-phone" name="phone" type="tel" autocomplete="tel" required />
+          <label for="lp-community">Apartment or community</label>
+          <input id="lp-community" name="community" type="text" required />
+          <label for="lp-flat">Block and flat number</label>
+          <input id="lp-flat" name="flat" type="text" required />
+
+          <div class="step-actions"><button type="submit" class="btn" id="lp-submit">Continue to payment</button></div>
+          <p id="lp-status" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+        <p class="section-sub">Questions? WhatsApp <a id="lp-wa" href="#">+91 91487 02403</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p class="copy">&copy; <span id="year"></span> Dwaarseva. All rights reserved. <a href="index.html">Home</a></p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script>
+  (function () {
+    var C = window.DWAARSEVA;
+    var form = document.getElementById("lp-form");
+    var status = document.getElementById("lp-status");
+    var btn = document.getElementById("lp-submit");
+    document.getElementById("year").textContent = new Date().getFullYear();
+    document.getElementById("lp-wa").href = "https://wa.me/" + C.whatsapp;
+
+    // Keep ad tracking (utm_*) with the booking, so you can see which ad it came from.
+    var q = new URLSearchParams(location.search);
+    document.getElementById("lp-source").value = ["utm_source", "utm_medium", "utm_campaign"]
+      .map(function (k) { return k + "=" + (q.get(k) || ""); }).join("&");
+
+    var d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    form.elements.date.min = d.toISOString().slice(0, 10);
+
+    function say(msg, kind) {
+      status.className = "form-status" + (kind ? " " + kind : "");
+      status.textContent = msg;
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var ok = true;
+      form.querySelectorAll("[required]").forEach(function (f) {
+        var good = f.value.trim() !== "" && (f.name !== "phone" || /^[+\d][\d\s-]{6,}$/.test(f.value.trim()));
+        f.setAttribute("aria-invalid", String(!good));
+        if (!good) ok = false;
+      });
+      if (!ok) { say("Please fill in all fields with valid details.", "error"); return; }
+
+      btn.disabled = true;
+      say("Saving your booking...");
+      fetch(C.formspree, { method: "POST", headers: { Accept: "application/json" }, body: new FormData(form) })
+        .then(function (res) {
+          if (!res.ok) throw new Error("failed");
+          if (C.paymentLink) {
+            say("Booking saved. Redirecting to payment...", "ok");
+            location.href = C.paymentLink;
+          } else {
+            // No payment link configured yet: send to the thank-you page.
+            location.href = "thank-you.html";
+          }
+        })
+        .catch(function () {
+          say("Could not send your booking. Please call " + C.phone + " or email " + C.email + ".", "error");
+          btn.disabled = false;
+        });
+    });
+  })();
+  </script>
+</body>
+</html>

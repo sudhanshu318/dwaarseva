@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /thank-you.html
+
+Sitemap: https://dwaarseva.com/sitemap.xml
