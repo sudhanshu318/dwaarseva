@@ -64,8 +64,38 @@
     $("pv-count").textContent = String((p && p.servicesCount) || 0);
   }
 
+  // ---- Cities and areas (a provider can serve many areas, in one or more cities) ----
+  function renderAreas(selected) {
+    const box = $("pv-areas");
+    box.textContent = "";
+    $("pv-areas-box").hidden = !window.dwLoc.hasAny();
+    window.dwLoc.cities().forEach((city) => {
+      const g = document.createElement("div");
+      g.className = "area-group";
+      const h = document.createElement("strong");
+      h.textContent = city;
+      g.appendChild(h);
+      window.dwLoc.areasOf(city).forEach((area) => {
+        const key = window.dwLoc.areaKey(city, area);
+        const l = document.createElement("label");
+        l.className = "check";
+        const c = document.createElement("input");
+        c.type = "checkbox";
+        c.value = key;
+        c.checked = selected.includes(key);
+        l.append(c, document.createTextNode(" " + area));
+        g.appendChild(l);
+      });
+      box.appendChild(g);
+    });
+  }
+  function pickedAreaKeys() {
+    return [...$("pv-areas").querySelectorAll("input:checked")].map((c) => c.value);
+  }
+
   function fillForm() {
     const f = form.elements;
+    renderAreas((profile && profile.areaKeys) || []);
     ["name", "phone", "address", "service", "details", "pan", "aadhaarLast4", "accountHolder", "bankName", "accountNumber", "ifsc", "upi"].forEach((k) => {
       f[k].value = (profile && profile[k]) || "";
     });
@@ -126,7 +156,12 @@
       accountNumber: f.accountNumber.value.trim(), ifsc: f.ifsc.value.trim().toUpperCase(),
       upi: f.upi.value.trim(), photo: photoData,
     };
+    d.areaKeys = pickedAreaKeys();
+    d.cities = [...new Set(d.areaKeys.map((k) => k.split("|")[0]))];
     const bad = validate(d);
+    const needAreas = window.dwLoc.hasAny() && d.areaKeys.length === 0;
+    $("pv-areas-err").hidden = !needAreas;
+    if (needAreas) return say(status, "Please choose at least one area where you work.", "error");
     [...form.elements].forEach((el) => el.name && el.setAttribute("aria-invalid", String(bad.includes(el.name))));
     if (bad.length) return say(status, "Please correct the highlighted fields.", "error");
     if (d.photo.length > 190000) return say(status, "Photo is too large. Please pick a different photo.", "error");
@@ -221,6 +256,7 @@
       return;
     }
     try {
+      await window.dwLoc.load();
       profile = await A.getProvider();
       say(msg, profile ? "" : "Welcome! Fill in your profile and save it. The Dwaarseva team will then verify you.");
       msg.hidden = !!profile;

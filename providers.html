@@ -25,7 +25,6 @@
       <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
       <nav id="menu" class="menu" aria-label="Main">
         <a href="index.html#services">Services</a>
-        <a href="index.html#pricing">Pricing</a>
         <a href="providers.html">Providers</a>
         <a href="login.html" id="auth-link" class="btn btn-small btn-ghost">Login</a>
         <a href="booking.html" class="btn btn-small">Book now</a>
@@ -50,13 +49,7 @@
     <section id="roles" class="section">
       <div class="container">
         <h2>Roles we hire for</h2>
-        <div class="cards">
-          <article class="card"><div class="icon" aria-hidden="true">🧹</div><h3>Maids</h3><p>Cleaning, utensils, laundry and housekeeping.</p></article>
-          <article class="card"><div class="icon" aria-hidden="true">🍳</div><h3>Cooks</h3><p>Daily, part-time and party cooking.</p></article>
-          <article class="card"><div class="icon" aria-hidden="true">🍲</div><h3>Home-made food makers</h3><p>Prepare fresh meals at home for neighbours.</p></article>
-          <article class="card"><div class="icon" aria-hidden="true">🚗</div><h3>Drivers</h3><p>Daily, outstation and on-demand driving.</p></article>
-          <article class="card"><div class="icon" aria-hidden="true">📦</div><h3>Delivery partners</h3><p>Groceries, parcels and errands in the community.</p></article>
-        </div>
+        <div class="cards" data-role-cards></div>
       </div>
     </section>
 
@@ -101,14 +94,8 @@
           <input id="p-phone" name="phone" type="tel" autocomplete="tel" required />
 
           <label for="p-role">Role</label>
-          <select id="p-role" name="role" required>
+          <select id="p-role" name="role" data-services required>
             <option value="">Select a role</option>
-            <option>Maid</option>
-            <option>Cook</option>
-            <option>Home-made food maker</option>
-            <option>Driver</option>
-            <option>Delivery partner</option>
-            <option>Other</option>
           </select>
 
           <label for="p-exp">Years of experience</label>

@@ -24,7 +24,6 @@
       <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
       <nav id="menu" class="menu" aria-label="Main">
         <a href="index.html#services">Services</a>
-        <a href="index.html#pricing">Pricing</a>
         <a href="providers.html">Providers</a>
         <a href="login.html" id="auth-link" class="btn btn-small btn-ghost">Login</a>
         <a href="booking.html" class="btn btn-small">Book now</a>
@@ -38,7 +37,7 @@
       <p class="section-sub">Three quick steps. <span id="login-hint"><a href="login.html?next=booking.html">Log in</a> to save your bookings and skip retyping your details.</span></p>
 
       <ol class="progress" id="progress" aria-label="Progress">
-        <li class="on">Service</li><li>Schedule</li><li>Your details</li>
+        <li class="on">Service</li><li>When and where</li><li>Your details</li>
       </ol>
 
       <form id="book-form" class="form" novalidate>
@@ -48,15 +47,8 @@
         <fieldset class="step" data-step="1">
           <legend>1. What do you need?</legend>
           <label for="b-service">Service</label>
-          <select id="b-service" name="service" required>
+          <select id="b-service" name="service" data-services required>
             <option value="">Select a service</option>
-            <option>Maid services</option>
-            <option>Cook</option>
-            <option>Home-made food</option>
-            <option>Driver</option>
-            <option>Delivery services</option>
-            <option>Buy and sell</option>
-            <option>Other home services</option>
           </select>
           <label for="b-plan">Plan</label>
           <select id="b-plan" name="plan" required>
@@ -68,7 +60,13 @@
         </fieldset>
 
         <fieldset class="step" data-step="2" hidden>
-          <legend>2. When should we start?</legend>
+          <legend>2. When and where?</legend>
+          <div id="b-loc" class="loc-fields" hidden>
+            <label for="b-city">City</label>
+            <select id="b-city" name="city"></select>
+            <label for="b-area">Area</label>
+            <select id="b-area" name="area"></select>
+          </div>
           <label for="b-date">Start date</label>
           <input id="b-date" name="date" type="date" required />
           <label for="b-slot">Preferred time</label>
@@ -142,6 +140,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="auth.js"></script>
+  <script src="locations.js"></script>
   <script src="common.js"></script>
   <script src="booking.js"></script>
   <script src="chatbot.js"></script>

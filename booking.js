@@ -26,6 +26,25 @@
     status.textContent = msg;
   }
 
+  // ---- Location (city and area), shown only after the master admin has added locations ----
+  let locBinder = null;
+  function applySavedLocation() {
+    if (!locBinder) return;
+    const s = window.dwLoc.saved();
+    if (s.city) locBinder.set(s.city, s.area);
+  }
+  window.dwLoc.load().then(() => {
+    if (!window.dwLoc.hasAny()) return;
+    $("b-loc").hidden = false;
+    form.elements.city.required = true;
+    form.elements.area.required = true;
+    locBinder = window.dwLoc.bind(form.elements.city, form.elements.area, {
+      onChange(city, area) { window.dwLoc.save(city, area); },
+    });
+    applySavedLocation();
+  });
+  function $(id) { return document.getElementById(id); }
+
   function show(i) {
     cur = i;
     steps.forEach((s, n) => (s.hidden = n !== i));
@@ -58,7 +77,9 @@
     const h = document.createElement("strong");
     h.textContent = "Your booking";
     box.appendChild(h);
-    [["Service", f.service.value], ["Plan", f.plan.value], ["Start", f.date.value + ", " + f.slot.value]].forEach(([k, v]) => {
+    const rows = [["Service", f.service.value], ["Plan", f.plan.value], ["Start", f.date.value + ", " + f.slot.value]];
+    if (f.city.value) rows.push(["Location", f.area.value + ", " + f.city.value]);
+    rows.forEach(([k, v]) => {
       const p = document.createElement("div");
       p.textContent = k + ": " + v;
       box.appendChild(p);
@@ -179,11 +200,13 @@
       service: f.service.value, plan: f.plan.value, date: f.date.value, slot: f.slot.value,
       name: f.name.value.trim(), phone: f.phone.value.trim(),
       community: f.community.value.trim(), flat: f.flat.value.trim(), message: f.message.value.trim(),
+      city: f.city.value, area: f.area.value, areaKey: f.city.value ? window.dwLoc.areaKey(f.city.value, f.area.value) : "",
     };
     const lines = [
       "New booking (Dwaarseva website)",
       "Service: " + data.service, "Plan: " + data.plan,
       "Start: " + data.date + ", " + data.slot,
+      "Location: " + (data.city ? data.area + ", " + data.city : "not given"),
       "Name: " + data.name, "Phone: " + data.phone,
       "Community: " + data.community, "Flat: " + data.flat,
     ];
@@ -195,7 +218,8 @@
     fetch(C.formspree, { method: "POST", headers: { Accept: "application/json" }, body: new FormData(form) })
       .then((res) => {
         if (!res.ok) throw new Error("failed");
-        if (A.user && A.saveBooking) A.saveBooking(data).then(loadHistory).catch(() => {});
+        // Saved for everyone. Guests get an anonymous account so managers can see the booking.
+        if (A.saveBooking) A.saveBooking(data).then(loadHistory).catch(() => {});
         status.className = "form-status ok";
         status.textContent = "Booking received. We will confirm shortly. ";
         const link = document.createElement("a");
@@ -203,6 +227,7 @@
         link.textContent = "Confirm on WhatsApp";
         status.appendChild(link);
         form.reset();
+        applySavedLocation();
         show(0);
         status.className = "form-status ok";
         status.textContent = "Booking received. We will confirm shortly. ";

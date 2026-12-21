@@ -35,7 +35,6 @@
       </button>
       <nav id="menu" class="menu" aria-label="Main">
         <a href="index.html#services">Services</a>
-        <a href="index.html#pricing">Pricing</a>
         <a href="index.html#how">How it works</a>
         <a href="providers.html">Providers</a>
         <a href="login.html" id="auth-link" class="btn btn-small btn-ghost">Login</a>
@@ -43,6 +42,14 @@
       </nav>
     </div>
   </header>
+
+  <div class="loc-bar" id="loc-bar" hidden>
+    <div class="container loc-inner">
+      <label for="loc-city">Your location</label>
+      <select id="loc-city" aria-label="City"></select>
+      <select id="loc-area" aria-label="Area"></select>
+    </div>
+  </div>
 
   <main id="main">
     <section id="home" class="hero">
@@ -77,102 +84,7 @@
       <div class="container">
         <h2>Our services</h2>
         <p class="section-sub">Everything a home needs, without searching for each service separately.</p>
-        <div class="cards">
-          <article class="card">
-            <div class="icon" aria-hidden="true">🧹</div>
-            <h3>Maid services</h3>
-            <p>Cleaning, utensils, laundry and daily housekeeping.</p>
-          </article>
-          <article class="card">
-            <div class="icon" aria-hidden="true">🍳</div>
-            <h3>Cooks</h3>
-            <p>Daily, part-time or party cooking, matched to your kitchen and taste.</p>
-          </article>
-          <article class="card">
-            <div class="icon" aria-hidden="true">🍲</div>
-            <h3>Home-made food</h3>
-            <p>Fresh, hygienic meals prepared at home and delivered to you.</p>
-          </article>
-          <article class="card">
-            <div class="icon" aria-hidden="true">🚗</div>
-            <h3>Drivers</h3>
-            <p>Daily, outstation and on-demand drivers you can rely on.</p>
-          </article>
-          <article class="card">
-            <div class="icon" aria-hidden="true">📦</div>
-            <h3>Delivery services</h3>
-            <p>Groceries, parcels and errands within the community.</p>
-          </article>
-          <article class="card">
-            <div class="icon" aria-hidden="true">🛒</div>
-            <h3>Buy and sell</h3>
-            <p>A trusted place for residents to buy and sell household items.</p>
-          </article>
-          <article class="card card-wide">
-            <div class="icon" aria-hidden="true">🔧</div>
-            <h3>Other home services</h3>
-            <p>Need something else? Tell us and we will arrange it on request.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section id="pricing" class="section">
-      <div class="container">
-        <h2>Pricing and plans</h2>
-        <p class="section-sub">Choose a plan that fits your routine. Longer plans cost less per visit.</p>
-        <!-- PLACEHOLDER prices: replace with your real rates. -->
-        <div class="plans">
-          <article class="plan">
-            <h3>Daily</h3>
-            <p class="price">₹399<span>/day</span></p>
-            <p class="plan-note">Pay as you go</p>
-            <ul>
-              <li>Book for the days you need</li>
-              <li>Verified, trained helper</li>
-              <li>Quick replacement</li>
-            </ul>
-            <a href="booking.html?plan=Daily" class="btn btn-ghost">Choose Daily</a>
-          </article>
-          <article class="plan">
-            <h3>Weekly</h3>
-            <p class="price">₹2,499<span>/week</span></p>
-            <p class="plan-note">Save about 10%</p>
-            <ul>
-              <li>Same helper all week</li>
-              <li>Flexible timing</li>
-              <li>Quick replacement</li>
-            </ul>
-            <a href="booking.html?plan=Weekly" class="btn btn-ghost">Choose Weekly</a>
-          </article>
-          <article class="plan plan-featured">
-            <p class="badge">Best value</p>
-            <h3>Monthly</h3>
-            <p class="price">₹8,999<span>/month</span></p>
-            <p class="plan-note">Save about 25%</p>
-            <ul>
-              <li>Dedicated helper</li>
-              <li>Priority replacement</li>
-              <li>Simple monthly billing</li>
-            </ul>
-            <a href="booking.html?plan=Monthly" class="btn">Choose Monthly</a>
-          </article>
-        </div>
-
-        <h3 class="table-title">Starting prices by service</h3>
-        <div class="table-wrap">
-          <table class="price-table">
-            <thead><tr><th scope="col">Service</th><th scope="col">Daily</th><th scope="col">Monthly</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Maid services</th><td>from ₹199</td><td>from ₹3,500</td></tr>
-              <tr><th scope="row">Cook</th><td>from ₹299</td><td>from ₹5,500</td></tr>
-              <tr><th scope="row">Home-made food</th><td>from ₹120 per meal</td><td>from ₹3,000</td></tr>
-              <tr><th scope="row">Driver</th><td>from ₹599</td><td>from ₹14,000</td></tr>
-              <tr><th scope="row">Delivery services</th><td>from ₹49 per trip</td><td>on request</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="note">Sample prices shown for layout. Final prices are confirmed when you book.</p>
+        <div class="cards" data-service-cards></div>
       </div>
     </section>
 
@@ -189,8 +101,8 @@
             <p>Choose daily, weekly or monthly plans that fit your routine.</p>
           </div>
           <div class="why">
-            <h3>Fair pricing, simple booking</h3>
-            <p>Clear prices and an easy booking process, with no haggling.</p>
+            <h3>Simple booking</h3>
+            <p>An easy booking process with no haggling. We confirm the details with you.</p>
           </div>
           <div class="why">
             <h3>Quick replacement</h3>
@@ -232,6 +144,8 @@
         <form id="booking-form" class="form" action="https://formspree.io/f/xdegagbk" method="POST" novalidate>
           <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true" />
           <input type="hidden" name="_subject" value="New Dwaarseva service request" />
+          <input type="hidden" name="city" data-loc-city />
+          <input type="hidden" name="area" data-loc-area />
           <label for="name">Full name</label>
           <input id="name" name="name" type="text" autocomplete="name" required />
 
@@ -242,15 +156,8 @@
           <input id="community" name="community" type="text" required />
 
           <label for="service">Service needed</label>
-          <select id="service" name="service" required>
+          <select id="service" name="service" data-services required>
             <option value="">Select a service</option>
-            <option>Maid services</option>
-            <option>Cook</option>
-            <option>Home-made food</option>
-            <option>Driver</option>
-            <option>Delivery services</option>
-            <option>Buy and sell</option>
-            <option>Other home services</option>
           </select>
 
           <label for="plan">Plan</label>
@@ -306,6 +213,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="auth.js"></script>
+  <script src="locations.js"></script>
   <script src="common.js"></script>
   <script src="script.js"></script>
   <script src="chatbot.js"></script>

@@ -68,3 +68,26 @@ if (form) form.addEventListener("submit", (e) => {
       submitBtn.disabled = false;
     });
 });
+
+// Location bar: remember the visitor's city and area for the booking form.
+(function () {
+  const bar = document.getElementById("loc-bar");
+  if (!bar || !window.dwLoc) return;
+  window.dwLoc.load().then(() => {
+    if (!window.dwLoc.hasAny()) return;
+    bar.hidden = false;
+    const citySel = document.getElementById("loc-city");
+    const areaSel = document.getElementById("loc-area");
+    const cityField = document.querySelector("[data-loc-city]");
+    const areaField = document.querySelector("[data-loc-area]");
+    const binder = window.dwLoc.bind(citySel, areaSel, {
+      onChange(city, area) {
+        window.dwLoc.save(city, area);
+        if (cityField) cityField.value = city || "";
+        if (areaField) areaField.value = area || "";
+      },
+    });
+    const s = window.dwLoc.saved();
+    if (s.city) binder.set(s.city, s.area);
+  });
+})();

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0f766e" />
   <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Admin | Dwaarseva</title>
+  <title>Dashboard | Dwaarseva</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -30,101 +30,181 @@
 
   <main id="main" class="section">
     <div class="container">
-      <h1 class="page-title">Admin: bookings</h1>
+      <h1 class="page-title" id="ad-title">Dashboard</h1>
       <p id="ad-msg" class="form-status" role="status" aria-live="polite">Checking access...</p>
+      <p id="ad-role" class="note" hidden></p>
 
       <div id="ad-panel" hidden>
         <div class="tabs ad-tabs" role="tablist">
           <button type="button" role="tab" id="tab-bookings" class="tab active" aria-selected="true">Bookings</button>
           <button type="button" role="tab" id="tab-providers" class="tab" aria-selected="false">Providers</button>
-        </div>
-      <div id="ad-bookings">
-        <div class="ad-tools">
-          <input id="ad-search" type="search" placeholder="Search name, phone, email, community" aria-label="Search bookings" />
-          <select id="ad-filter" aria-label="Filter by status">
-            <option value="">All statuses</option>
-            <option>requested</option>
-            <option>confirmed</option>
-            <option>completed</option>
-            <option>cancelled</option>
-          </select>
-          <button type="button" class="btn btn-small btn-ghost" id="ad-refresh">Refresh</button>
-          <button type="button" class="btn btn-small" id="ad-csv">Export CSV</button>
-        </div>
-        <p id="ad-count" class="note"></p>
-        <div class="table-wrap">
-          <table class="price-table admin-table">
-            <thead>
-              <tr>
-                <th scope="col">Received</th><th scope="col">Customer</th><th scope="col">Contact</th>
-                <th scope="col">Service</th><th scope="col">Start</th><th scope="col">Address</th>
-                <th scope="col">Notes</th><th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody id="ad-body"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div id="ad-providers" hidden>
-        <div class="ad-tools">
-          <input id="pr-search" type="search" placeholder="Search name, phone, email" aria-label="Search providers" />
-          <select id="pr-service" aria-label="Filter by service">
-            <option value="">All services</option>
-            <option>Maid services</option><option>Cook</option><option>Home-made food</option>
-            <option>Driver</option><option>Delivery services</option><option>Other home services</option>
-          </select>
-          <select id="pr-filter" aria-label="Filter providers">
-            <option value="">All providers</option>
-            <option value="available">Available now (verified and active)</option>
-            <option value="pending">Waiting for verification</option>
-            <option value="inactive">Verified but inactive</option>
-          </select>
-          <button type="button" class="btn btn-small btn-ghost" id="pr-refresh">Refresh</button>
-        </div>
-        <p id="pr-count" class="note"></p>
-        <p id="pr-msg" class="form-status" role="status" aria-live="polite"></p>
-        <div class="table-wrap">
-          <table class="price-table admin-table">
-            <thead>
-              <tr>
-                <th scope="col">Photo</th><th scope="col">Provider</th><th scope="col">Service</th>
-                <th scope="col">Verified</th><th scope="col">Aadhaar checked</th><th scope="col">Active</th>
-                <th scope="col">Rating (0-5)</th><th scope="col">Services done</th><th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="pr-body"></tbody>
-          </table>
+          <button type="button" role="tab" id="tab-locations" class="tab" aria-selected="false" data-master hidden>Locations</button>
+          <button type="button" role="tab" id="tab-managers" class="tab" aria-selected="false" data-master hidden>Managers</button>
         </div>
 
-        <section id="pr-detail" class="pv-card" hidden aria-live="polite">
-          <h2 id="pr-d-title">Provider details</h2>
-          <dl id="pr-d-list" class="pr-dl"></dl>
-          <h3>Attachments</h3>
-          <ul id="pr-att-list" class="att-list"></ul>
-          <h3>Payments</h3>
-          <form id="pr-pay-form" class="pr-pay" novalidate>
-            <input name="amount" type="number" min="1" step="0.01" placeholder="Amount (₹)" aria-label="Amount" required />
-            <input name="date" type="date" aria-label="Date" required />
-            <input name="time" type="time" aria-label="Time" required />
-            <select name="service" aria-label="Service type" required>
-              <option value="">Service type</option>
-              <option>Maid services</option><option>Cook</option><option>Home-made food</option>
-              <option>Driver</option><option>Delivery services</option><option>Other home services</option>
+        <!-- ================= Bookings ================= -->
+        <div id="ad-bookings">
+          <div class="ad-tools">
+            <input id="ad-search" type="search" placeholder="Search name, phone, email, community, city, area" aria-label="Search bookings" />
+            <select id="ad-service" aria-label="Filter by service" data-services>
+              <option value="">All services</option>
             </select>
-            <input name="note" type="text" placeholder="Note (optional)" aria-label="Note" />
-            <button type="submit" class="btn btn-small">Add payment</button>
-          </form>
-          <p id="pr-pay-status" class="form-status" role="status" aria-live="polite"></p>
+            <select id="ad-filter" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option>requested</option>
+              <option>confirmed</option>
+              <option>completed</option>
+              <option>cancelled</option>
+            </select>
+            <select id="ad-mine" aria-label="Filter by owner">
+              <option value="">All bookings</option>
+              <option value="mine">Taken by me</option>
+              <option value="free">Not taken yet</option>
+            </select>
+            <button type="button" class="btn btn-small btn-ghost" id="ad-refresh">Refresh</button>
+            <button type="button" class="btn btn-small" id="ad-csv">Export CSV</button>
+          </div>
+          <p id="ad-count" class="note"></p>
           <div class="table-wrap">
-            <table class="price-table">
-              <thead><tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Service</th><th scope="col">Amount</th><th scope="col">Note</th></tr></thead>
-              <tbody id="pr-pay-body"></tbody>
+            <table class="price-table admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">Received</th><th scope="col">Customer</th><th scope="col">Contact</th>
+                  <th scope="col">Service</th><th scope="col">Location</th><th scope="col">Start</th>
+                  <th scope="col">Address</th><th scope="col">Notes</th><th scope="col">Price</th>
+                  <th scope="col">Taken by</th><th scope="col">Status</th><th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ad-body"></tbody>
             </table>
           </div>
-          <button type="button" class="btn btn-small btn-ghost" id="pr-d-close">Close</button>
-        </section>
-      </div>
+
+          <section id="bk-edit" class="pv-card" hidden aria-live="polite">
+            <h2 id="bk-edit-title">Edit booking</h2>
+            <form id="bk-form" class="form flat" novalidate>
+              <label for="bk-date">Start date</label>
+              <input id="bk-date" name="date" type="date" />
+              <label for="bk-slot">Time</label>
+              <select id="bk-slot" name="slot"></select>
+              <label for="bk-price">Price (₹), internal</label>
+              <input id="bk-price" name="price" type="number" min="0" step="1" />
+              <label for="bk-plan">Plan</label>
+              <select id="bk-plan" name="plan"></select>
+              <label for="bk-name">Customer name</label>
+              <input id="bk-name" name="name" type="text" />
+              <label for="bk-phone">Phone</label>
+              <input id="bk-phone" name="phone" type="tel" />
+              <label for="bk-community">Apartment or community</label>
+              <input id="bk-community" name="community" type="text" />
+              <label for="bk-flat">Block and flat number</label>
+              <input id="bk-flat" name="flat" type="text" />
+              <label for="bk-message">Notes</label>
+              <textarea id="bk-message" name="message" rows="3"></textarea>
+              <div class="step-actions">
+                <button type="submit" class="btn">Save changes</button>
+                <button type="button" class="btn btn-ghost" id="bk-close">Close</button>
+              </div>
+              <p id="bk-status" class="form-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+        </div>
+
+        <!-- ================= Providers ================= -->
+        <div id="ad-providers" hidden>
+          <div class="ad-tools">
+            <input id="pr-search" type="search" placeholder="Search name, phone, email" aria-label="Search providers" />
+            <select id="pr-service" aria-label="Filter by service" data-services>
+              <option value="">All services</option>
+            </select>
+            <select id="pr-filter" aria-label="Filter providers">
+              <option value="">All providers</option>
+              <option value="available">Available now (verified and active)</option>
+              <option value="pending">Waiting for verification</option>
+              <option value="inactive">Verified but inactive</option>
+            </select>
+            <button type="button" class="btn btn-small btn-ghost" id="pr-refresh">Refresh</button>
+          </div>
+          <p id="pr-count" class="note"></p>
+          <p id="pr-msg" class="form-status" role="status" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">Photo</th><th scope="col">Provider</th><th scope="col">Service</th><th scope="col">Areas</th>
+                  <th scope="col">Verified</th><th scope="col">Aadhaar checked</th><th scope="col">Active</th>
+                  <th scope="col">Rating (0-5)</th><th scope="col">Services done</th><th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pr-body"></tbody>
+            </table>
+          </div>
+
+          <section id="pr-detail" class="pv-card" hidden aria-live="polite">
+            <h2 id="pr-d-title">Provider details</h2>
+            <dl id="pr-d-list" class="pr-dl"></dl>
+            <h3>Attachments</h3>
+            <ul id="pr-att-list" class="att-list"></ul>
+            <div data-master hidden>
+              <h3>Payments</h3>
+              <form id="pr-pay-form" class="pr-pay" novalidate>
+                <input name="amount" type="number" min="1" step="0.01" placeholder="Amount (₹)" aria-label="Amount" required />
+                <input name="date" type="date" aria-label="Date" required />
+                <input name="time" type="time" aria-label="Time" required />
+                <select name="service" aria-label="Service type" data-services required>
+                  <option value="">Service type</option>
+                </select>
+                <input name="note" type="text" placeholder="Note (optional)" aria-label="Note" />
+                <button type="submit" class="btn btn-small">Add payment</button>
+              </form>
+              <p id="pr-pay-status" class="form-status" role="status" aria-live="polite"></p>
+              <div class="table-wrap">
+                <table class="price-table">
+                  <thead><tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Service</th><th scope="col">Amount</th><th scope="col">Note</th></tr></thead>
+                  <tbody id="pr-pay-body"></tbody>
+                </table>
+              </div>
+            </div>
+            <button type="button" class="btn btn-small btn-ghost" id="pr-d-close">Close</button>
+          </section>
+        </div>
+
+        <!-- ================= Locations (master) ================= -->
+        <div id="ad-locations" hidden>
+          <p class="note">Cities and areas that customers, providers and managers can choose. Only the master admin can change them.</p>
+          <form id="lc-form" class="ad-tools" novalidate>
+            <input name="city" type="text" maxlength="60" placeholder="New city, for example Bengaluru" aria-label="New city" required />
+            <button type="submit" class="btn btn-small">Add city</button>
+          </form>
+          <p id="lc-msg" class="form-status" role="status" aria-live="polite"></p>
+          <div id="lc-list"></div>
+        </div>
+
+        <!-- ================= Managers (master) ================= -->
+        <div id="ad-managers" hidden>
+          <p class="note">A manager signs in with Google using the email you enter here, then opens the Manager link in the menu. A manager sees only the cities and areas you give them, for all services.</p>
+          <form id="mg-form" class="pv-card form flat" novalidate>
+            <h2 id="mg-title">Add a manager</h2>
+            <label for="mg-email">Manager Google email</label>
+            <input id="mg-email" name="email" type="email" autocomplete="off" required />
+            <label for="mg-name">Name</label>
+            <input id="mg-name" name="name" type="text" maxlength="80" />
+            <fieldset class="area-pick">
+              <legend>Cities and areas this manager handles</legend>
+              <div id="mg-scope"></div>
+            </fieldset>
+            <div class="step-actions">
+              <button type="submit" class="btn">Save manager</button>
+              <button type="button" class="btn btn-ghost" id="mg-clear">Clear form</button>
+            </div>
+            <p id="mg-msg" class="form-status" role="status" aria-live="polite"></p>
+          </form>
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead><tr><th scope="col">Email</th><th scope="col">Name</th><th scope="col">Cities and areas</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="mg-body"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </main>
@@ -138,9 +218,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="auth.js"></script>
+  <script src="locations.js"></script>
   <script src="attach.js"></script>
   <script src="common.js"></script>
   <script src="admin.js"></script>
   <script src="admin-providers.js"></script>
+  <script src="admin-master.js"></script>
 </body>
 </html>

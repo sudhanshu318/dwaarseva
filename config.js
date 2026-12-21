@@ -18,14 +18,40 @@ window.DWAARSEVA = {
     youtube: "https://youtube.com/@dwaarseva",
   },
 
-  // These accounts can open admin.html. Must match the Firestore rules in SETUP.md.
-  // To add another admin later, add it to this list AND to the isAdmin() rule in Firestore.
+  // MASTER admin accounts (full control). Must match the isMaster() rule in the Firestore rules (SETUP.md).
+  // To add another master admin later, add it here AND in that rule.
+  // Managers (limited by city and area) are NOT listed here: the master admin adds them in admin.html.
   adminEmails: ["dwaarseva@gmail.com"],
 
   whatsapp: "919148702403",
   phone: "+91 91487 02403",
   email: "dwaarseva@gmail.com",
   formspree: "https://formspree.io/f/xdegagbk",
+
+  // Single list of services used by the home page, booking form, provider forms, admin filters.
+  // kind: "item" = listed items with prices (Stage 2), "service" = booked through the booking form.
+  services: [
+    { name: "Maid services", icon: "🧹", kind: "service", desc: "Cleaning, utensils, laundry and daily housekeeping." },
+    { name: "Cook", icon: "🍳", kind: "service", desc: "Daily, part-time or party cooking, matched to your kitchen and taste." },
+    { name: "Home-made food", icon: "🍲", kind: "item", desc: "Fresh, hygienic meals prepared at home and delivered to you." },
+    { name: "Driver", icon: "🚗", kind: "service", desc: "Daily and on-demand drivers you can rely on." },
+    { name: "Delivery services", icon: "📦", kind: "service", desc: "Groceries, parcels and errands within the community." },
+    { name: "Buy and sell", icon: "🛒", kind: "item", desc: "Reused and home-made items from your neighbourhood." },
+    { name: "Nursing", icon: "🩺", kind: "service", desc: "Trained nurses for home care, elderly care and post-surgery support." },
+    { name: "Labour for loading/unloading", icon: "💪", kind: "service", desc: "Helpers for shifting, loading and unloading." },
+    { name: "Helper for party/kitchen", icon: "🎉", kind: "service", desc: "Extra hands for parties, events and kitchen work." },
+    { name: "Plumber", icon: "🚰", kind: "service", desc: "Leaks, fittings, bathroom and kitchen plumbing repairs." },
+    { name: "Electrician", icon: "⚡", kind: "service", desc: "Wiring, switches, fans, lights and appliance fitting." },
+    { name: "AC technician", icon: "❄️", kind: "service", desc: "AC service, repair and installation." },
+    { name: "Outstation cab", icon: "🚕", kind: "service", desc: "Comfortable cabs for trips out of town." },
+    { name: "Airport cab", icon: "✈️", kind: "service", desc: "On-time pickups and drops to the airport." },
+    { name: "Land/Flat for Sale/Rent", icon: "🏠", kind: "item", desc: "Flats and land listed for sale or rent. Our team will help you." },
+    { name: "Other home services", icon: "🛠️", kind: "service", desc: "Need something else? Tell us and we will arrange it on request." },
+  ],
+
+  // Time slots used when admins or managers edit a booking.
+  slots: ["Morning (6am to 10am)", "Late morning (10am to 1pm)", "Afternoon (1pm to 5pm)", "Evening (5pm to 9pm)"],
+  plans: ["Daily", "Weekly", "Monthly", "One-time"],
 
   // PLACEHOLDER: paste your hosted payment link (Razorpay / Stripe / PayPal). Used by landing.html.
   // In the provider dashboard, set the "after payment" redirect to https://dwaarseva.com/thank-you.html

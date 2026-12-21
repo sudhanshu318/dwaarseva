@@ -53,7 +53,7 @@
 
         <section class="pv-card" aria-labelledby="pv-profile-h">
           <h2 id="pv-profile-h">Your profile</h2>
-          <p class="note">Your ID and bank details are visible only to you and the Dwaarseva admin team.</p>
+          <p class="note">Your PAN, Aadhaar, bank and UPI details are visible only to you and the master admin of Dwaarseva.</p>
           <form id="pv-form" class="form flat" novalidate>
             <label for="pv-f-name">Full name</label>
             <input id="pv-f-name" name="name" type="text" autocomplete="name" required />
@@ -65,15 +65,17 @@
             <textarea id="pv-f-address" name="address" rows="3" required></textarea>
 
             <label for="pv-f-service">Service you provide</label>
-            <select id="pv-f-service" name="service" required>
+            <select id="pv-f-service" name="service" data-services required>
               <option value="">Select a service</option>
-              <option>Maid services</option>
-              <option>Cook</option>
-              <option>Home-made food</option>
-              <option>Driver</option>
-              <option>Delivery services</option>
-              <option>Other home services</option>
             </select>
+
+            
+            <fieldset class="area-pick" id="pv-areas-box" hidden>
+              <legend>Cities and areas where you work</legend>
+              <p class="note">Tick every area you can serve. Managers of those areas will verify you.</p>
+              <div id="pv-areas"></div>
+              <p id="pv-areas-err" class="form-status error" hidden>Please choose at least one area.</p>
+            </fieldset>
 
             <label for="pv-f-photo">Photo</label>
             <input id="pv-f-photo" type="file" accept="image/*" />
@@ -144,6 +146,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="auth.js"></script>
+  <script src="locations.js"></script>
   <script src="attach.js"></script>
   <script src="common.js"></script>
   <script src="provider.js"></script>

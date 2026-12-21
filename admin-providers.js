@@ -1,33 +1,18 @@
-// Admin: service providers tab (verify, ratings, availability, details, payments).
+// Providers tab. Master sees all providers and their private details.
+// Managers see providers who serve an area in their scope, and can verify them and mark them active.
+// Managers never see PAN, Aadhaar, bank or UPI details, or payment records (enforced by Firestore rules).
 (function () {
-  const A = window.dwAuth;
-  const $ = (id) => document.getElementById(id);
-  if (!A || !A.configured) return;
-
-  const tabB = $("tab-bookings"), tabP = $("tab-providers");
-  const secB = $("ad-bookings"), secP = $("ad-providers");
+  const D = window.dwAdmin;
+  if (!D) return;
+  const A = D.A;
+  const $ = D.$;
   const body = $("pr-body");
   const msg = $("pr-msg");
   let rows = [];
   let loaded = false;
   let current = null;
 
-  function say(el, text, kind) {
-    el.className = "form-status" + (kind ? " " + kind : "");
-    el.textContent = text;
-  }
-
-  function showTab(providers) {
-    secB.hidden = providers;
-    secP.hidden = !providers;
-    tabB.classList.toggle("active", !providers);
-    tabP.classList.toggle("active", providers);
-    tabB.setAttribute("aria-selected", String(!providers));
-    tabP.setAttribute("aria-selected", String(providers));
-    if (providers && !loaded) load();
-  }
-  tabB.addEventListener("click", () => showTab(false));
-  tabP.addEventListener("click", () => showTab(true));
+  const say = D.say;
 
   function matches(p) {
     const f = $("pr-filter").value;
@@ -47,7 +32,6 @@
     tr.appendChild(c);
     return c;
   }
-
   function check(label, checked) {
     const i = document.createElement("input");
     i.type = "checkbox";
@@ -55,7 +39,6 @@
     i.setAttribute("aria-label", label);
     return i;
   }
-
   function numInput(label, value, min, max, step) {
     const i = document.createElement("input");
     i.type = "number";
@@ -65,6 +48,8 @@
     i.setAttribute("aria-label", label);
     return i;
   }
+  // "Bengaluru|Whitefield" -> "Whitefield, Bengaluru"
+  const areaText = (p) => (p.areaKeys || []).map((k) => k.split("|").reverse().join(", ")).join("; ");
 
   function render() {
     body.textContent = "";
@@ -86,20 +71,24 @@
       [p.phone, p.email].forEach((v) => { who.appendChild(document.createElement("br")); who.appendChild(document.createTextNode(v || "")); });
 
       td(tr, p.service || "");
+      td(tr, areaText(p));
 
-      const ver = check("Verified: " + (p.name || ""), p.verified);
+      const who2 = p.name || "";
+      const ver = check("Verified: " + who2, p.verified);
+      const aad = check("Aadhaar checked: " + who2, p.aadhaarVerified);
+      const act = check("Active: " + who2, p.active);
+      act.disabled = !ver.checked;
+      ver.addEventListener("change", () => {
+        act.disabled = !ver.checked;
+        if (!ver.checked) act.checked = false; // an unverified provider cannot stay active
+      });
       td(tr, ver);
-      const aad = check("Aadhaar checked: " + (p.name || ""), p.aadhaarVerified);
       td(tr, aad);
-
-      const act = document.createElement("span");
-      act.className = "pv-badge" + (p.active ? " ok" : "");
-      act.textContent = p.active ? "Active" : "Inactive";
       td(tr, act);
 
-      const rating = numInput("Rating for " + (p.name || ""), p.rating, 0, 5, 0.1);
+      const rating = numInput("Rating for " + who2, p.rating, 0, 5, 0.1);
+      const count = numInput("Services done by " + who2, p.servicesCount, 0, 100000, 1);
       td(tr, rating);
-      const count = numInput("Services done by " + (p.name || ""), p.servicesCount, 0, 100000, 1);
       td(tr, count);
 
       const actions = td(tr);
@@ -108,11 +97,13 @@
       save.addEventListener("click", async () => {
         const r = Number(rating.value), c = Number(count.value);
         if (!(r >= 0 && r <= 5) || !Number.isInteger(c) || c < 0) return say(msg, "Rating must be 0 to 5 and services done a whole number.", "error");
-        const fields = { verified: ver.checked, aadhaarVerified: aad.checked, rating: Math.round(r * 10) / 10, servicesCount: c };
-        if (!ver.checked) fields.active = false; // unverified providers cannot stay active
+        const fields = {
+          verified: ver.checked, aadhaarVerified: aad.checked, active: ver.checked && act.checked,
+          rating: Math.round(r * 10) / 10, servicesCount: c,
+        };
         save.disabled = true;
         try {
-          await A.adminUpdateProvider(p.id, fields);
+          await A.staffUpdateProvider(p.id, fields);
           Object.assign(p, fields);
           say(msg, "Saved " + (p.name || "provider") + ".", "ok");
           render();
@@ -143,28 +134,36 @@
     }
   }
 
-  // ---- Details and payments ----
-  function openDetail(p) {
+  // ---- Details, attachments and (master only) private details and payments ----
+  async function openDetail(p) {
     current = p;
     $("pr-d-title").textContent = p.name || "Provider details";
     const dl = $("pr-d-list");
     dl.textContent = "";
-    const mask = (v) => (v ? v : "-");
-    [
+    const pairs = [
       ["Phone", p.phone], ["Email", p.email], ["Service", p.service], ["Address", p.address],
-      ["Details / pricing / quotation", p.details],
-      ["PAN", p.pan], ["Aadhaar (last 4)", p.aadhaarLast4],
-      ["Account holder", p.accountHolder], ["Bank", p.bankName], ["Account number", p.accountNumber],
-      ["IFSC", p.ifsc], ["UPI ID", p.upi],
-    ].forEach(([k, v]) => {
+      ["Areas served", areaText(p)], ["Details / pricing / quotation", p.details],
+    ];
+    if (D.isMaster()) {
+      let priv = {};
+      try { priv = await A.getProviderPrivate(p.id); } catch (_) { /* none saved */ }
+      // Older profiles may still hold these in the main record.
+      const pv = (k) => priv[k] !== undefined ? priv[k] : p[k];
+      pairs.push(
+        ["PAN", pv("pan")], ["Aadhaar (last 4)", pv("aadhaarLast4")],
+        ["Account holder", pv("accountHolder")], ["Bank", pv("bankName")], ["Account number", pv("accountNumber")],
+        ["IFSC", pv("ifsc")], ["UPI ID", pv("upi")]
+      );
+    }
+    pairs.forEach(([k, v]) => {
       const dt = document.createElement("dt"); dt.textContent = k;
-      const dd = document.createElement("dd"); dd.textContent = mask(v);
+      const dd = document.createElement("dd"); dd.textContent = v ? v : "-";
       dl.append(dt, dd);
     });
     $("pr-detail").hidden = false;
     $("pr-detail").scrollIntoView({ behavior: "smooth", block: "start" });
-    loadPayments();
     loadAttachments();
+    if (D.isMaster()) loadPayments();
   }
 
   async function loadAttachments() {
@@ -198,6 +197,7 @@
 
   $("pr-pay-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!D.isMaster()) return;
     const f = e.target.elements;
     const amount = Number(f.amount.value);
     if (!current || !(amount > 0) || !f.date.value || !f.time.value || !f.service.value) {
@@ -220,4 +220,7 @@
   $("pr-service").addEventListener("change", render);
   $("pr-filter").addEventListener("change", render);
   $("pr-refresh").addEventListener("click", load);
+
+  D.register("providers", () => { if (!loaded) load(); });
+  D.onReady(() => { loaded = false; rows = []; $("pr-detail").hidden = true; });
 })();

@@ -21,6 +21,39 @@
     );
   }
 
+  // Fill service lists from config.js, so a service is added or renamed in one place.
+  //   <select data-services>        adds one option per service (keeps the first empty option)
+  //   <div data-service-cards>      home page cards linking to the booking form
+  //   <div data-role-cards>         provider page cards
+  const SERVICES = C.services || [];
+  window.dwServices = SERVICES;
+  document.querySelectorAll("select[data-services]").forEach((sel) => {
+    const keep = sel.value;
+    SERVICES.forEach((s) => sel.appendChild(new Option(s.name, s.name)));
+    if (keep) sel.value = keep;
+  });
+  function card(s, href) {
+    const el = document.createElement(href ? "a" : "article");
+    el.className = "card" + (href ? " card-link" : "");
+    if (href) el.href = href;
+    const i = document.createElement("div");
+    i.className = "icon";
+    i.setAttribute("aria-hidden", "true");
+    i.textContent = s.icon || "";
+    const h = document.createElement("h3");
+    h.textContent = s.name;
+    const p = document.createElement("p");
+    p.textContent = s.desc || "";
+    el.append(i, h, p);
+    return el;
+  }
+  document.querySelectorAll("[data-service-cards]").forEach((box) =>
+    SERVICES.forEach((s) => box.appendChild(card(s, "booking.html?service=" + encodeURIComponent(s.name))))
+  );
+  document.querySelectorAll("[data-role-cards]").forEach((box) =>
+    SERVICES.forEach((s) => box.appendChild(card(s, null)))
+  );
+
   // Fill social links from config.js
   document.querySelectorAll("[data-social]").forEach((a) => {
     const url = C.social && C.social[a.dataset.social];
