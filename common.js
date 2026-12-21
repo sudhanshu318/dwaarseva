@@ -35,8 +35,9 @@
     if (keep) sel.value = keep;
   });
   // Where a service card or chat link should go.
+  // Item services go to the listings page. Other services show who is available, with a "send a request" option.
   window.dwServiceHref = (s) =>
-    (s.kind === "item" ? "items.html?service=" : "booking.html?service=") + encodeURIComponent(s.name);
+    (s.kind === "item" ? "items.html?service=" : "availability.html?service=") + encodeURIComponent(s.name);
   function card(s, href) {
     const el = document.createElement(href ? "a" : "article");
     el.className = "card" + (href ? " card-link" : "");

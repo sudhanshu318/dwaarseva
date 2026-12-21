@@ -1,7 +1,7 @@
 // Dwaarseva service worker.
 // Strategy: network first for our own pages and files (so updates show up immediately),
 // falling back to the cache when offline. Firebase, Formspree and other sites are never cached.
-const CACHE = "dwaarseva-v3";
+const CACHE = "dwaarseva-v4";
 const SHELL = [
   "/", "/index.html", "/booking.html", "/login.html", "/providers.html", "/provider-login.html",
   "/styles.css", "/common.js", "/config.js", "/logo.svg", "/offline.html",

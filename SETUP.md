@@ -84,9 +84,17 @@ service cloud.firestore {
               && request.resource.data.get('claimedBy', '') == '');
       }
 
+      // A booking made from the availability list ("counted") must come with a matching drop in that entry's count,
+      // in the same write. Ordinary bookings carry no availabilityId.
       allow create: if request.auth != null
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'requested';
+        && request.resource.data.status == 'requested'
+        && (!('availabilityId' in request.resource.data)
+            || (request.resource.data.get('counted', false) == true
+                && request.resource.data.qty >= 1
+                && getAfter(/databases/$(db)/documents/availability/$(request.resource.data.availabilityId)).data.lastBookingId == id
+                && getAfter(/databases/$(db)/documents/availability/$(request.resource.data.availabilityId)).data.remaining
+                     == get(/databases/$(db)/documents/availability/$(request.resource.data.availabilityId)).data.remaining - request.resource.data.qty));
 
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;
       allow read: if isMaster();
@@ -97,22 +105,26 @@ service cloud.firestore {
       allow update: if isMaster()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
              'status', 'date', 'slot', 'price', 'name', 'phone', 'plan', 'community', 'flat', 'message',
-             'city', 'area', 'areaKey', 'service', 'claimedBy', 'claimedByName', 'updatedAt']);
+             'city', 'area', 'areaKey', 'service', 'claimedBy', 'claimedByName', 'agreedAt', 'updatedAt']);
       // Manager: bookings inside their cities or areas. Cannot change the location or service.
       // A booking can be taken only when it is free, and only the taker can release it.
       allow update: if isManager() && inScope(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
              'status', 'date', 'slot', 'price', 'name', 'phone', 'plan', 'community', 'flat', 'message',
-             'claimedBy', 'claimedByName', 'updatedAt'])
+             'claimedBy', 'claimedByName', 'agreedAt', 'updatedAt'])
         && claimOk();
       // Customer: edit details or cancel while the booking is open.
+      // A booking made from availability can be cancelled only until 8 hours before the entry starts.
       allow update: if request.auth != null
         && resource.data.uid == request.auth.uid
         && resource.data.status in ['requested', 'confirmed']
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['plan', 'date', 'slot', 'community', 'flat', 'message', 'status', 'updatedAt'])
         && (request.resource.data.status == resource.data.status
-            || request.resource.data.status == 'cancelled');
+            || request.resource.data.status == 'cancelled')
+        && (request.resource.data.status == resource.data.status
+            || !resource.data.get('counted', false)
+            || request.time < resource.data.entryStartAt - duration.value(8, 'h'));
       allow delete: if false;
     }
 
@@ -323,6 +335,113 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- Availability (Stage 3) ----------
+    // One entry = one service, one area, one date, one time window and a count of people or cars.
+    // "remaining" only changes together with a booking: down when a customer books, up when it is cancelled.
+    match /availability/{aid} {
+      // Customers (and guests) see approved entries from a verified and active provider, or a manager's general pool.
+      allow read: if resource.data.status == 'approved' && resource.data.providerOk == true;
+      allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow read: if isMaster();
+      allow read: if isManager() && resource.data.get('city', '') in mgr().cities;
+      allow read: if isManager() && resource.data.get('areaKey', '') in mgr().areaKeys;
+
+      // A provider adds an entry. It waits for a manager's approval.
+      allow create: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdBy == request.auth.uid
+        && exists(/databases/$(db)/documents/providers/$(request.auth.uid))
+        && request.resource.data.status == 'pending'
+        && request.resource.data.providerOk == providerOkNow(request.auth.uid)
+        && request.resource.data.total >= 1 && request.resource.data.total <= 100
+        && request.resource.data.remaining == request.resource.data.total
+        && request.resource.data.keys().hasOnly([
+             'service', 'city', 'area', 'areaKey', 'date', 'startTime', 'endTime', 'startAt', 'endAt', 'total', 'remaining',
+             'ownerUid', 'createdBy', 'status', 'providerOk', 'rejectReason', 'vehicleType', 'seats', 'airport', 'careType', 'shift',
+             'createdAt', 'updatedAt']);
+      // The master, or a manager inside their scope, adds an entry that is live at once.
+      // It belongs to a provider, or to nobody (a general pool, ownerUid empty).
+      allow create: if (isMaster() || (isManager() && inScope(request.resource.data)))
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'approved'
+        && request.resource.data.total >= 1 && request.resource.data.total <= 100
+        && request.resource.data.remaining == request.resource.data.total
+        && request.resource.data.providerOk == (request.resource.data.ownerUid == '' || providerOkNow(request.resource.data.ownerUid))
+        && request.resource.data.keys().hasOnly([
+             'service', 'city', 'area', 'areaKey', 'date', 'startTime', 'endTime', 'startAt', 'endAt', 'total', 'remaining',
+             'ownerUid', 'createdBy', 'status', 'providerOk', 'rejectReason', 'vehicleType', 'seats', 'airport', 'careType', 'shift',
+             'createdAt', 'updatedAt']);
+
+      // The provider refreshes the verified-and-active flag. It must equal the true value.
+      allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerOk', 'updatedAt'])
+        && request.resource.data.providerOk == providerOkNow(resource.data.ownerUid);
+      // Master and managers in scope: approve, reject, correct counts, keep the flag right.
+      allow update: if (isMaster() || (isManager() && inScope(resource.data)))
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'rejectReason', 'providerOk', 'total', 'remaining', 'lastBookingId', 'updatedAt'])
+        && request.resource.data.remaining >= 0
+        && request.resource.data.remaining <= request.resource.data.total
+        && request.resource.data.total <= 100
+        && (request.resource.data.providerOk == resource.data.providerOk
+            || request.resource.data.providerOk == (resource.data.ownerUid == '' || providerOkNow(resource.data.ownerUid)));
+      // A customer books: the count drops by the booked quantity, in the same write as the booking,
+      // and only until 8 hours before the start.
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining', 'lastBookingId', 'updatedAt'])
+        && resource.data.status == 'approved' && resource.data.providerOk == true
+        && request.time < resource.data.startAt - duration.value(8, 'h')
+        && request.resource.data.remaining >= 0
+        && request.resource.data.remaining < resource.data.remaining
+        && !exists(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId))
+        && existsAfter(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId))
+        && getAfter(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.availabilityId == aid
+        && getAfter(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.uid == request.auth.uid
+        && getAfter(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.counted == true
+        && getAfter(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.qty
+             == resource.data.remaining - request.resource.data.remaining;
+      // A customer cancels their own open booking: the count goes back up by exactly that booking's quantity,
+      // in the same write, and only until 8 hours before the start.
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining', 'lastBookingId', 'updatedAt'])
+        && request.resource.data.remaining > resource.data.remaining
+        && request.resource.data.remaining <= resource.data.total
+        && request.time < resource.data.startAt - duration.value(8, 'h')
+        && get(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.uid == request.auth.uid
+        && get(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.counted == true
+        && get(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.availabilityId == aid
+        && get(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.status in ['requested', 'confirmed']
+        && getAfter(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.status == 'cancelled'
+        && request.resource.data.remaining
+             == resource.data.remaining + get(/databases/$(db)/documents/bookings/$(request.resource.data.lastBookingId)).data.qty;
+      // An entry with no bookings can be deleted by its provider, the master, or a manager in scope.
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid
+        && resource.data.remaining == resource.data.total;
+      allow delete: if (isMaster() || (isManager() && inScope(resource.data)))
+        && resource.data.remaining == resource.data.total;
+
+      // What the provider sees of each booking: the quantity, the status and the agreed time. Never customer details.
+      match /seats/{sid} {
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['bookingId', 'qty', 'status', 'agreedAt', 'createdAt'])
+          && sid == request.resource.data.bookingId
+          && getAfter(/databases/$(db)/documents/bookings/$(sid)).data.uid == request.auth.uid
+          && getAfter(/databases/$(db)/documents/bookings/$(sid)).data.availabilityId == aid;
+        allow read: if request.auth != null
+          && get(/databases/$(db)/documents/availability/$(aid)).data.ownerUid == request.auth.uid;
+        allow read: if isMaster();
+        allow read: if isManager() && inScope(get(/databases/$(db)/documents/availability/$(aid)).data);
+        // Staff keep the status and the agreed time in step with the booking.
+        allow update: if (isMaster() || (isManager() && inScope(get(/databases/$(db)/documents/availability/$(aid)).data)))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'agreedAt', 'updatedAt']);
+        // The customer's cancellation marks the seat cancelled.
+        allow update: if request.auth != null
+          && getAfter(/databases/$(db)/documents/bookings/$(sid)).data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status == 'cancelled';
+      }
+    }
+
     // ---------- Enquiries about flats and land. Providers never see these. ----------
     match /enquiries/{eid} {
       function claimOk() {
@@ -369,14 +488,24 @@ service cloud.firestore {
 ## Pages
 - `index.html` home, services, quick request form, location selector
 - `booking.html` 3-step booking with city and area (guests allowed; signed-in users get history, edit and cancel)
+- `availability.html` who is available for each service (date, time window, area, how many are left), with "Book now" and "Send a request"
 - `items.html` browse home-made food, reused and home-made items (delivery within 10 km), and flats and land (enquiry)
 - `cart.html` cart and checkout (cash on delivery)
 - `orders.html` my orders: status, expected delivery time, cancel
 - `login.html` customer, manager and master login (email, Google, password reset)
 - `providers.html` information for people who want to work with Dwaarseva, plus an application form
 - `provider-login.html` provider login and sign up
-- `provider.html` provider dashboard: profile, areas, ID and bank details, active switch, rating, services done, listings, orders for my items, payments, attachments
-- `admin.html` master dashboard (Bookings, Providers, Locations, Managers, Listings, Orders, Enquiries, Settings) and manager dashboard (Bookings, Providers, Listings, Orders, Enquiries)
+- `provider.html` provider dashboard: profile, areas, ID and bank details, active switch, rating, services done, listings, availability, orders for my items, payments, attachments
+- `admin.html` master dashboard (Bookings, Providers, Locations, Managers, Listings, Orders, Enquiries, Availability, Settings) and manager dashboard (Bookings, Providers, Listings, Orders, Enquiries, Availability)
+
+## Availability (Stage 3) in short
+- Nothing to switch on in Firebase beyond the rules above. The rules for availability, seats and counted bookings are
+  part of the block in step 5.
+- The counts, the 8-hour cut-off, the repeat limit (30 days) and the option lists (vehicle types, care types, shifts) are
+  in `config.js` under `availability`. If you change the 8 hours there, also change the two `duration.value(8, 'h')`
+  places and the 8 in the owner-cancel rule inside the Firestore rules, so the page and the rules agree.
+- A booking made from the availability list is marked `counted`. It drops the entry's count when created and gives it back
+  when cancelled. Cancel it through the site (or the Bookings tab) so the count returns.
 
 ## Free map and address search
 `map.js` uses Leaflet (copied into `vendor/leaflet/`, so the site hosts it itself) and the free OpenStreetMap map tiles and
@@ -387,6 +516,6 @@ button is pressed. If traffic grows a lot, move to a hosted tile service.
 | Role | How they get it | Sees and can change |
 |---|---|---|
 | Master admin | Email listed in `config.js` `adminEmails` and in the `isMaster()` rule | Everything |
-| Manager | Master adds their Google email, cities and areas in the Managers tab | Bookings, providers, listings, orders and enquiries in their cities and areas. Cannot see PAN, Aadhaar, bank, UPI or payments |
-| Provider | Signs up at `provider-login.html` | Own profile, own listings and their private details, orders for own items (no customer details), own payments |
+| Manager | Master adds their Google email, cities and areas in the Managers tab | Bookings, providers, listings, orders, enquiries and availability in their cities and areas. Cannot see PAN, Aadhaar, bank, UPI or payments |
+| Provider | Signs up at `provider-login.html` | Own profile, own listings and their private details, own availability entries with booked counts and agreed times (no customer details), orders for own items (no customer details), own payments |
 | Customer / guest | Signs up or uses the site as a guest | Own bookings, orders and enquiries |

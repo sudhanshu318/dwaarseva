@@ -199,6 +199,61 @@
           </form>
         </section>
 
+        <section class="pv-card" id="pv-avail-sec" aria-labelledby="pv-av-h">
+          <h2 id="pv-av-h">My availability</h2>
+          <p class="note">Tell customers when you or your team can work: a date, a time window, an area, and how many people or cars are free. A manager approves each entry. A booking uses the whole window, and the manager agrees the exact time with the customer and with you. You never see customer details. The manager passes on what you need.</p>
+          <p id="pv-av-note" class="note"></p>
+          <button type="button" class="btn btn-small" id="pv-av-new" disabled>Add availability</button>
+          <p id="pv-av-status" class="form-status" role="status" aria-live="polite" hidden></p>
+          <div id="pv-av-list" class="lst-mini-list"></div>
+
+          <form id="pv-av-form" class="form flat" hidden novalidate>
+            <h3>Add availability</h3>
+            <label for="pv-av-service">Service</label>
+            <select id="pv-av-service" name="service"></select>
+
+            <label for="pv-av-area">Area</label>
+            <select id="pv-av-area" name="area"></select>
+
+            <label for="pv-av-date">Date</label>
+            <input id="pv-av-date" name="date" type="date" />
+
+            <label for="pv-av-start">Available from</label>
+            <input id="pv-av-start" name="startTime" type="time" />
+            <label for="pv-av-end">Available until (a later time on the next morning works for night shifts)</label>
+            <input id="pv-av-end" name="endTime" type="time" />
+
+            <label for="pv-av-total">How many are available</label>
+            <input id="pv-av-total" name="total" type="number" min="1" step="1" inputmode="numeric" value="1" />
+
+            <label for="pv-av-days">Repeat for the next how many days (1 means this date only)</label>
+            <input id="pv-av-days" name="days" type="number" min="1" step="1" inputmode="numeric" value="1" />
+
+            <div data-av="cab airport">
+              <label for="pv-av-vehicle">Vehicle type</label>
+              <select id="pv-av-vehicle" name="vehicleType"></select>
+              <label for="pv-av-seats">Seats</label>
+              <input id="pv-av-seats" name="seats" type="number" min="1" max="20" step="1" />
+            </div>
+            <div data-av="airport">
+              <label for="pv-av-airport">Airport name</label>
+              <input id="pv-av-airport" name="airport" type="text" maxlength="80" />
+            </div>
+            <div data-av="nursing">
+              <label for="pv-av-care">Type of care</label>
+              <select id="pv-av-care" name="careType"></select>
+              <label for="pv-av-shift">Shift</label>
+              <select id="pv-av-shift" name="shift"></select>
+            </div>
+
+            <div class="step-actions">
+              <button type="submit" class="btn">Save</button>
+              <button type="button" class="btn btn-ghost" id="pv-av-close">Close</button>
+            </div>
+            <p id="pv-av-form-status" class="form-status" role="status" aria-live="polite" hidden></p>
+          </form>
+        </section>
+
         <section class="pv-card" id="pv-orders-sec" aria-labelledby="pv-ord-h">
           <h2 id="pv-ord-h">Orders for my items</h2>
           <p class="note">You see what to prepare and nothing about the customer. Set the pickup time and the expected delivery time. The customer sees the delivery time. Dwaarseva handles delivery.</p>
@@ -244,6 +299,8 @@
   <script src="attach.js"></script>
   <script src="common.js"></script>
   <script src="listings.js"></script>
+  <script src="avail-shared.js"></script>
+  <script src="provider-avail.js"></script>
   <script src="provider.js"></script>
 </body>
 </html>

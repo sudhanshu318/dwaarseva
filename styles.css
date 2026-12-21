@@ -301,3 +301,12 @@ code { background: var(--alt); padding: .1rem .35rem; border-radius: 6px; }
 .map-result { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); padding: .55rem .75rem; font: inherit; cursor: pointer; }
 .map-result:hover { background: var(--alt); }
 #it-map, #lf-map, #ct-map { margin-top: .75rem; }
+
+/* Stage 3: availability */
+.av-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; margin-top: 1rem; }
+.av-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: .5rem; }
+.av-when strong { display: block; font-family: "Fraunces", serif; font-size: 1.1rem; color: var(--brand-dark); }
+.av-when span { color: var(--muted); }
+.av-where { font-weight: 600; }
+.av-seats { margin-top: .4rem; }
+.av-seats .note { margin: .15rem 0; }

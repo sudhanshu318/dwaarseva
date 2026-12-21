@@ -132,11 +132,23 @@
       list.forEach((b) => {
         const li = document.createElement("li");
         const t = document.createElement("span");
-        t.textContent = b.service + " (" + b.plan + "), starts " + b.date + ", " + b.slot + ". Status: " + b.status + ". ";
-        li.appendChild(t);
-        if (b.status === "requested" || b.status === "confirmed") {
-          li.appendChild(btn("Edit", () => startEdit(b)));
-          li.appendChild(btn("Cancel booking", () => cancelBooking(b)));
+        const open = b.status === "requested" || b.status === "confirmed";
+        if (b.counted) {
+          // Booked from the availability list: no editing. Cancelling stops 8 hours before the start.
+          const agreed = b.agreedAt && !isNaN(new Date(b.agreedAt)) ? " Agreed time: " + new Date(b.agreedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) + "." : "";
+          t.textContent = b.qty + " x " + b.service + ", " + b.date + ", " + b.slot + ". Status: " + b.status + "." + agreed + " ";
+          li.appendChild(t);
+          if (open) {
+            if (window.dwShop && window.dwShop.beforeCutoff(b.entryStartAt)) li.appendChild(btn("Cancel booking", () => cancelBooking(b)));
+            else li.appendChild(document.createTextNode("To change or cancel now, please call " + C.phone + "."));
+          }
+        } else {
+          t.textContent = b.service + " (" + b.plan + "), starts " + b.date + ", " + b.slot + ". Status: " + b.status + ". ";
+          li.appendChild(t);
+          if (open) {
+            li.appendChild(btn("Edit", () => startEdit(b)));
+            li.appendChild(btn("Cancel booking", () => cancelBooking(b)));
+          }
         }
         ul.appendChild(li);
       });
@@ -163,7 +175,8 @@
   async function cancelBooking(b) {
     if (!confirm("Cancel this booking?")) return;
     try {
-      await A.cancelMyBooking(b.id);
+      if (b.counted) await window.dwShop.cancelCounted(b);   // also gives the count back
+      else await A.cancelMyBooking(b.id);
       notifyTeam("Booking CANCELLED by customer", b, "Was: " + b.date + ", " + b.slot);
       loadHistory();
     } catch (_) { alert("Could not cancel. Please call " + C.phone + "."); }

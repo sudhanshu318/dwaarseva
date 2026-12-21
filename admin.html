@@ -43,6 +43,7 @@
           <button type="button" role="tab" id="tab-listings" class="tab" aria-selected="false">Listings</button>
           <button type="button" role="tab" id="tab-orders" class="tab" aria-selected="false">Orders</button>
           <button type="button" role="tab" id="tab-enquiries" class="tab" aria-selected="false">Enquiries</button>
+          <button type="button" role="tab" id="tab-availability" class="tab" aria-selected="false">Availability</button>
           <button type="button" role="tab" id="tab-settings" class="tab" aria-selected="false" data-master hidden>Settings</button>
         </div>
 
@@ -90,6 +91,8 @@
               <input id="bk-date" name="date" type="date" />
               <label for="bk-slot">Time</label>
               <select id="bk-slot" name="slot"></select>
+              <label for="bk-agreed">Agreed date and time (after talking to the customer and the provider)</label>
+              <input id="bk-agreed" name="agreedAt" type="datetime-local" />
               <label for="bk-price">Price (₹), internal</label>
               <input id="bk-price" name="price" type="number" min="0" step="1" />
               <label for="bk-plan">Plan</label>
@@ -294,6 +297,95 @@
           </div>
         </div>
 
+        <!-- ================= Availability ================= -->
+        <div id="ad-availability" hidden>
+          <p class="note">When people or cars can be booked. Customers see the date, time window, area and how many are left, never prices or provider details. Approve entries from providers, or add your own. A booking uses the whole window, and you agree the exact time with the customer and the provider (set it in the booking).</p>
+          <div class="ad-tools">
+            <input id="am-search" type="search" placeholder="Search area or provider" aria-label="Search availability" />
+            <select id="am-service" aria-label="Filter by service" data-services="service">
+              <option value="">All services</option>
+            </select>
+            <select id="am-status" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="pending">Waiting for approval</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <button type="button" class="btn btn-small btn-ghost" id="am-refresh">Refresh</button>
+            <button type="button" class="btn btn-small" id="am-new">Add availability</button>
+          </div>
+          <p id="am-count" class="note"></p>
+          <p id="am-msg" class="form-status" role="status" aria-live="polite"></p>
+
+          <form id="am-form" class="pv-card form flat" hidden novalidate>
+            <h2>Add availability</h2>
+            <label for="am-f-service">Service</label>
+            <select id="am-f-service" name="service"></select>
+            <label for="am-f-area">Area</label>
+            <select id="am-f-area" name="area"></select>
+            <label for="am-f-owner">For which provider</label>
+            <select id="am-f-owner" name="owner"></select>
+            <label for="am-f-date">Date</label>
+            <input id="am-f-date" name="date" type="date" />
+            <label for="am-f-start">Available from</label>
+            <input id="am-f-start" name="startTime" type="time" />
+            <label for="am-f-end">Available until (a time earlier than the start means the next morning)</label>
+            <input id="am-f-end" name="endTime" type="time" />
+            <label for="am-f-total">How many are available</label>
+            <input id="am-f-total" name="total" type="number" min="1" step="1" value="1" />
+            <label for="am-f-days">Repeat for the next how many days (1 means this date only)</label>
+            <input id="am-f-days" name="days" type="number" min="1" step="1" value="1" />
+            <div data-av="cab airport">
+              <label for="am-f-vehicle">Vehicle type</label>
+              <select id="am-f-vehicle" name="vehicleType"></select>
+              <label for="am-f-seats">Seats</label>
+              <input id="am-f-seats" name="seats" type="number" min="1" max="20" step="1" />
+            </div>
+            <div data-av="airport">
+              <label for="am-f-airport">Airport name</label>
+              <input id="am-f-airport" name="airport" type="text" maxlength="80" />
+            </div>
+            <div data-av="nursing">
+              <label for="am-f-care">Type of care</label>
+              <select id="am-f-care" name="careType"></select>
+              <label for="am-f-shift">Shift</label>
+              <select id="am-f-shift" name="shift"></select>
+            </div>
+            <div class="step-actions">
+              <button type="submit" class="btn">Save</button>
+              <button type="button" class="btn btn-ghost" id="am-f-close">Close</button>
+            </div>
+            <p id="am-f-status" class="form-status" role="status" aria-live="polite"></p>
+          </form>
+
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead>
+                <tr><th scope="col">Service</th><th scope="col">When</th><th scope="col">Area</th><th scope="col">Provider</th>
+                  <th scope="col">Left</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody id="am-body"></tbody>
+            </table>
+          </div>
+
+          <section id="am-detail" class="pv-card" hidden aria-live="polite">
+            <h2 id="am-d-title">Entry</h2>
+            <p id="am-d-info" class="note"></p>
+            <h3>Bookings</h3>
+            <ul id="am-d-seats" class="att-list"></ul>
+            <form id="am-adjust" class="pr-pay" novalidate>
+              <label for="am-a-total">Total</label>
+              <input id="am-a-total" name="total" type="number" min="0" step="1" />
+              <label for="am-a-left">Left</label>
+              <input id="am-a-left" name="remaining" type="number" min="0" step="1" />
+              <button type="submit" class="btn btn-small">Change counts</button>
+            </form>
+            <p class="note">Change the counts only to correct a mistake. Bookings and cancellations keep the count right on their own.</p>
+            <p id="am-d-status" class="form-status" role="status" aria-live="polite"></p>
+            <button type="button" class="btn btn-small btn-ghost" id="am-d-close">Close</button>
+          </section>
+        </div>
+
         <!-- ================= Settings (master) ================= -->
         <div id="ad-settings" hidden>
           <p class="note">Service charge added on top of the provider's price (GST included, rounded up to the next rupee), delivery distances and the default cancellation time. Customers never see the percentages.</p>
@@ -368,5 +460,7 @@
   <script src="admin-master.js"></script>
   <script src="admin-shop.js"></script>
   <script src="admin-orders.js"></script>
+  <script src="avail-shared.js"></script>
+  <script src="admin-avail.js"></script>
 </body>
 </html>

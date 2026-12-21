@@ -16,7 +16,7 @@
 
   // ---- Tabs, shared with admin-providers.js and admin-master.js ----
   const tabs = {};
-  ["bookings", "providers", "locations", "managers", "listings", "orders", "enquiries", "settings"].forEach((name) => {
+  ["bookings", "providers", "locations", "managers", "listings", "orders", "enquiries", "availability", "settings"].forEach((name) => {
     tabs[name] = { btn: $("tab-" + name), sec: $("ad-" + name), onShow: null };
   });
   const readyCbs = [];
@@ -52,6 +52,10 @@
 
   const me = () => String((A.user && A.user.email) || "").toLowerCase();
   const stamp = (t) => (t && t.toDate ? t.toDate().toLocaleString() : "");
+  const agreedLabel = (iso) => { const d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : ""; };
+  const EXTRA = { vehicleType: "Vehicle", airport: "Airport", careType: "Care", shift: "Shift", drop: "Drop", passengers: "Passengers",
+    patientName: "Patient", patientAge: "Age", care: "Care needed", days: "Days" };
+  const extraLines = (b) => Object.keys(b.extra || {}).map((k) => (EXTRA[k] || k) + ": " + b.extra[k]);
   const where = (b) => (b.city ? (b.area ? b.area + ", " : "") + b.city : "");
 
   function cell(tr, lines) {
@@ -85,7 +89,8 @@
 
   async function change(b, fields, okText) {
     try {
-      await A.updateBooking(b.id, fields);
+      // Cancelling a booking made from availability also gives the count back.
+      await window.dwShop.staffSetBooking(b, fields);
       Object.assign(b, fields);
       if (okText) say(msg, okText, "ok");
       render();
@@ -109,9 +114,9 @@
       phone.appendChild(a);
       cell(tr, [b.service, b.plan]);
       cell(tr, [where(b) || "Not given"]);
-      cell(tr, [b.date, b.slot]);
+      cell(tr, [b.date, b.slot, b.agreedAt ? "Agreed: " + agreedLabel(b.agreedAt) : ""]);
       cell(tr, [b.community, b.flat]);
-      cell(tr, [b.message]);
+      cell(tr, [b.counted ? "Quantity: " + b.qty : "", b.message, ...extraLines(b)]);
       cell(tr, [b.price === undefined || b.price === "" ? "" : "₹" + Number(b.price).toLocaleString("en-IN")]);
       cell(tr, [b.claimedByName || b.claimedBy || ""]);
 
@@ -164,6 +169,7 @@
     fillSelect(f.slot, C.slots || [], b.slot);
     fillSelect(f.plan, C.plans || [], b.plan);
     f.price.value = b.price === undefined ? "" : b.price;
+    f.agreedAt.value = b.agreedAt || "";
     ["name", "phone", "community", "flat", "message"].forEach((k) => { f[k].value = b[k] || ""; });
     say($("bk-status"), "");
     $("bk-edit").hidden = false;
@@ -182,9 +188,10 @@
       price: price === "" ? "" : Number(price),
       name: f.name.value.trim(), phone: f.phone.value.trim(),
       community: f.community.value.trim(), flat: f.flat.value.trim(), message: f.message.value.trim(),
+      agreedAt: f.agreedAt.value,
     };
     try {
-      await A.updateBooking(editing.id, fields);
+      await window.dwShop.staffSetBooking(editing, fields);
       Object.assign(editing, fields);
       say($("bk-status"), "Saved.", "ok");
       render();
@@ -210,10 +217,10 @@
     return '"' + s.replace(/"/g, '""') + '"';
   }
   $("ad-csv").addEventListener("click", () => {
-    const head = ["Received", "Name", "Email", "Phone", "Service", "City", "Area", "Plan", "Start date", "Slot", "Community", "Flat", "Notes", "Price", "Taken by", "Status"];
+    const head = ["Received", "Name", "Email", "Phone", "Service", "City", "Area", "Plan", "Start date", "Slot", "Community", "Flat", "Notes", "Price", "Taken by", "Status", "Quantity", "Agreed time"];
     const lines = [head.map(csvCell).join(",")];
     rows.filter(matches).forEach((b) =>
-      lines.push([stamp(b.createdAt), b.name, b.email, b.phone, b.service, b.city, b.area, b.plan, b.date, b.slot, b.community, b.flat, b.message, b.price, b.claimedByName || b.claimedBy, b.status].map(csvCell).join(","))
+      lines.push([stamp(b.createdAt), b.name, b.email, b.phone, b.service, b.city, b.area, b.plan, b.date, b.slot, b.community, b.flat, b.message, b.price, b.claimedByName || b.claimedBy, b.status, b.counted ? b.qty : "", b.agreedAt || ""].map(csvCell).join(","))
     );
     const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);

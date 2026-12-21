@@ -178,7 +178,8 @@
     }
     return [];
   };
-  const STAFF_BOOKING_FIELDS = ["status", "date", "slot", "price", "name", "phone", "plan", "community", "flat", "message", "claimedBy", "claimedByName"];
+  const STAFF_BOOKING_FIELDS = ["status", "date", "slot", "price", "name", "phone", "plan", "community", "flat", "message", "claimedBy", "claimedByName", "agreedAt"];
+  api.STAFF_BOOKING_FIELDS = STAFF_BOOKING_FIELDS;
   api.updateBooking = (id, fields) =>
     db.collection("bookings").doc(id).update({ ...pick(fields, STAFF_BOOKING_FIELDS), updatedAt: SV() });
   api.claimBooking = (id) =>

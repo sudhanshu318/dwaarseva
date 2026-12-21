@@ -166,6 +166,7 @@ window.dwShop = (function () {
     }
     await Promise.all(list.filter((l) => l.providerOk !== ok)
       .map((l) => db().collection("listings").doc(l.id).update({ providerOk: ok, updatedAt: A.sv() }).catch(() => null)));
+    await syncProviderAvailability(ownerUid, ok).catch(() => null);
     return ok;
   }
 
@@ -266,6 +267,155 @@ window.dwShop = (function () {
   const updateEnquiry = (id, fields) =>
     db().collection("enquiries").doc(id).update({ ...A.pick(fields, ["status", "note", "claimedBy", "claimedByName"]), updatedAt: A.sv() });
 
+  // ---- Availability (Stage 3) ----
+  // An entry: one service, one area, one date, one time window and a count. A booking uses the whole window.
+  // "remaining" drops when someone books and goes back up when a booking is cancelled. Every change to it is
+  // paired with a booking in the same transaction, and the Firestore rules check the pairing.
+  const AV_KEYS = ["service", "city", "area", "areaKey", "date", "startTime", "endTime", "total",
+    "vehicleType", "seats", "airport", "careType", "shift"];
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  function addDays(dateStr, n) { const d = new Date(dateStr + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); }
+  const TS = () => firebase.firestore.Timestamp;
+  function entryTimes(dateStr, start, end) {
+    const s = new Date(dateStr + "T" + start + ":00");
+    let e = new Date(dateStr + "T" + end + ":00");
+    if (e <= s) e = new Date(e.getTime() + 24 * 3600 * 1000);   // night shifts end the next morning
+    return { startAt: TS().fromDate(s), endAt: TS().fromDate(e) };
+  }
+  const availCfg = () => C.availability || {};
+  const cutoffMs = () => (availCfg().cutoffHours || 8) * 3600 * 1000;
+  // Customers can book or cancel only until cutoffHours before the start.
+  const beforeCutoff = (startAt) => !!startAt && startAt.toMillis() - Date.now() > cutoffMs();
+  function time12(hhmm) {
+    const [h, m] = String(hhmm || "").split(":").map(Number);
+    if (!isFinite(h)) return "";
+    return ((h % 12) || 12) + ":" + pad(m || 0) + " " + (h < 12 ? "am" : "pm");
+  }
+  function dateLabel(dateStr) {
+    const d = new Date(dateStr + "T00:00:00");
+    return isNaN(d) ? dateStr : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  }
+
+  // Customers: approved entries from verified, active providers (or manager pools), with something left.
+  async function browseAvailability(serviceName, city) {
+    let q = db().collection("availability").where("status", "==", "approved")
+      .where("providerOk", "==", true).where("service", "==", serviceName);
+    if (city) q = q.where("city", "==", city);
+    const snap = await q.limit(300).get();
+    const now = Date.now();
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .filter((e) => e.remaining > 0 && e.endAt && e.endAt.toMillis() > now)
+      .sort((a, b) => a.startAt.toMillis() - b.startAt.toMillis());
+  }
+  async function myAvailability() {
+    const snap = await db().collection("availability").where("ownerUid", "==", A.user.uid).get();
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.startAt ? b.startAt.toMillis() : 0) - (a.startAt ? a.startAt.toMillis() : 0));
+  }
+  async function staffAvailability() {
+    if (A.role === "master") {
+      const snap = await db().collection("availability").orderBy("createdAt", "desc").limit(500).get();
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+    if (A.role === "manager") return (await runMerged(scopeQueries("availability", A.manager), 300)).sort(newest);
+    return [];
+  }
+  // Creates one entry per day. Providers' entries wait for approval. Staff entries are live at once.
+  async function createAvailability(body, days, asStaff) {
+    const uid = A.user.uid;
+    const maxDays = availCfg().maxRepeatDays || 30;
+    days = Math.max(1, Math.min(maxDays, Math.round(Number(days)) || 1));
+    const owner = asStaff ? (body.ownerUid || "") : uid;
+    const ok = owner ? await providerOkFor(owner) : true;
+    const batch = db().batch();
+    for (let i = 0; i < days; i++) {
+      const date = addDays(body.date, i);
+      const ref = db().collection("availability").doc();
+      batch.set(ref, {
+        ...A.pick(body, AV_KEYS), date, ...entryTimes(date, body.startTime, body.endTime),
+        total: Number(body.total), remaining: Number(body.total),
+        ownerUid: owner, createdBy: uid, status: asStaff ? "approved" : "pending", providerOk: ok, rejectReason: "",
+        createdAt: A.sv(), updatedAt: A.sv(),
+      });
+    }
+    await batch.commit();
+    return days;
+  }
+  async function approveAvailability(e) {
+    const ok = e.ownerUid ? await providerOkFor(e.ownerUid) : true;
+    return db().collection("availability").doc(e.id).update({ status: "approved", providerOk: ok, rejectReason: "", updatedAt: A.sv() });
+  }
+  const rejectAvailability = (id, reason) =>
+    db().collection("availability").doc(id).update({ status: "rejected", rejectReason: String(reason || "").slice(0, 300), updatedAt: A.sv() });
+  const adjustAvailability = (id, total, remaining) =>
+    db().collection("availability").doc(id).update({ total, remaining, updatedAt: A.sv() });
+  const deleteAvailability = (id) => db().collection("availability").doc(id).delete();
+  async function seatsFor(aid) {
+    const s = await db().collection("availability").doc(aid).collection("seats").get();
+    return s.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+  async function syncProviderAvailability(ownerUid, ok) {
+    let list;
+    if (A.role === "manager" && ownerUid !== A.user.uid) list = (await staffAvailability()).filter((e) => e.ownerUid === ownerUid);
+    else {
+      const snap = await db().collection("availability").where("ownerUid", "==", ownerUid).get();
+      list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+    await Promise.all(list.filter((e) => e.providerOk !== ok)
+      .map((e) => db().collection("availability").doc(e.id).update({ providerOk: ok, updatedAt: A.sv() }).catch(() => null)));
+  }
+
+  // Customer books some of an entry. One transaction: the booking, the new count and the provider's seat record.
+  async function bookAvailability(entry, qty, booking) {
+    const u = await A.ensureUser();
+    const aref = db().collection("availability").doc(entry.id);
+    const bref = db().collection("bookings").doc();
+    await db().runTransaction(async (t) => {
+      const snap = await t.get(aref);
+      if (!snap.exists) throw new Error("gone");
+      const e = snap.data();
+      if (e.status !== "approved" || e.providerOk !== true || !beforeCutoff(e.startAt)) throw new Error("closed");
+      if (!(qty >= 1) || qty > e.remaining) throw new Error("not-enough");
+      t.update(aref, { remaining: e.remaining - qty, lastBookingId: bref.id, updatedAt: A.sv() });
+      t.set(bref, {
+        ...booking, uid: u.uid, email: u.email || "", status: "requested", counted: true,
+        availabilityId: entry.id, qty, entryStartAt: e.startAt, entryEndAt: e.endAt, createdAt: A.sv(),
+      });
+      t.set(aref.collection("seats").doc(bref.id), { bookingId: bref.id, qty, status: "requested", agreedAt: "", createdAt: A.sv() });
+    });
+    return bref.id;
+  }
+  // Cancels a counted booking and gives the count back. Customers only before the cutoff. Staff any time.
+  async function cancelCounted(b, extraFields) {
+    const aref = db().collection("availability").doc(b.availabilityId);
+    const bref = db().collection("bookings").doc(b.id);
+    await db().runTransaction(async (t) => {
+      const [bs, as] = await Promise.all([t.get(bref), t.get(aref)]);
+      const bd = bs.data();
+      if (!["requested", "confirmed"].includes(bd.status)) throw new Error("not-open");
+      const e = as.data();
+      t.update(bref, { ...(extraFields || {}), status: "cancelled", updatedAt: A.sv() });
+      t.update(aref, { remaining: e.remaining + bd.qty, lastBookingId: b.id, updatedAt: A.sv() });
+      t.update(aref.collection("seats").doc(b.id), { status: "cancelled", updatedAt: A.sv() });
+    });
+  }
+  // Staff edit a booking. Cancelling a counted booking returns its count. The agreed time and status are mirrored to the seat record.
+  async function staffSetBooking(b, fields) {
+    if (b.counted && fields.status === "cancelled" && b.status !== "cancelled") {
+      const rest = { ...fields };
+      delete rest.status;
+      return cancelCounted(b, A.pick(rest, A.STAFF_BOOKING_FIELDS));
+    }
+    await A.updateBooking(b.id, fields);
+    if (b.counted && (fields.agreedAt !== undefined || fields.status)) {
+      const seat = {};
+      if (fields.agreedAt !== undefined) seat.agreedAt = fields.agreedAt;
+      if (fields.status) seat.status = fields.status;
+      await db().collection("availability").doc(b.availabilityId).collection("seats").doc(b.id)
+        .update({ ...seat, updatedAt: A.sv() }).catch(() => null);
+    }
+  }
+
   // ---- Settings (master) ----
   const saveSettings = (s) => db().collection("settings").doc("app").set({ ...s, updatedAt: A.sv() });
 
@@ -275,5 +425,8 @@ window.dwShop = (function () {
     syncProviderListings, staffListings, approveListing, rejectListing,
     placeOrder, myOrders, providerOrderDocs, cancelOrder, staffOrders, staffUpdateOrder, myProviderOrders, setProviderTimes,
     addEnquiry, staffEnquiries, updateEnquiry, saveSettings,
+    beforeCutoff, time12, dateLabel, addDays, ymd,
+    browseAvailability, myAvailability, staffAvailability, createAvailability, approveAvailability, rejectAvailability,
+    adjustAvailability, deleteAvailability, seatsFor, bookAvailability, cancelCounted, staffSetBooking,
   };
 })();

@@ -37,17 +37,27 @@ window.DWAARSEVA = {
     { name: "Driver", icon: "🚗", kind: "service", desc: "Daily and on-demand drivers you can rely on." },
     { name: "Delivery services", icon: "📦", kind: "service", desc: "Groceries, parcels and errands within the community." },
     { name: "Buy and sell", icon: "🛒", kind: "item", itemType: "item", desc: "Reused and home-made items from your neighbourhood." },
-    { name: "Nursing", icon: "🩺", kind: "service", desc: "Trained nurses for home care, elderly care and post-surgery support." },
+    { name: "Nursing", icon: "🩺", kind: "service", availType: "nursing", desc: "Trained nurses for home care, elderly care and post-surgery support." },
     { name: "Labour for loading/unloading", icon: "💪", kind: "service", desc: "Helpers for shifting, loading and unloading." },
     { name: "Helper for party/kitchen", icon: "🎉", kind: "service", desc: "Extra hands for parties, events and kitchen work." },
     { name: "Plumber", icon: "🚰", kind: "service", desc: "Leaks, fittings, bathroom and kitchen plumbing repairs." },
     { name: "Electrician", icon: "⚡", kind: "service", desc: "Wiring, switches, fans, lights and appliance fitting." },
     { name: "AC technician", icon: "❄️", kind: "service", desc: "AC service, repair and installation." },
-    { name: "Outstation cab", icon: "🚕", kind: "service", desc: "Comfortable cabs for trips out of town." },
-    { name: "Airport cab", icon: "✈️", kind: "service", desc: "On-time pickups and drops to the airport." },
+    { name: "Outstation cab", icon: "🚕", kind: "service", availType: "cab", desc: "Comfortable cabs for trips out of town." },
+    { name: "Airport cab", icon: "✈️", kind: "service", availType: "airport", desc: "On-time pickups and drops to the airport." },
     { name: "Land/Flat for Sale/Rent", icon: "🏠", kind: "item", itemType: "property", desc: "Flats and land listed for sale or rent. Our team will help you." },
     { name: "Other home services", icon: "🛠️", kind: "service", desc: "Need something else? Tell us and we will arrange it on request." },
   ],
+
+  // Availability (Stage 3): extra details for nursing and cabs, and the rules for booking and cancelling.
+  availability: {
+    vehicleTypes: ["Hatchback", "Sedan", "SUV", "Tempo traveller"],
+    careTypes: ["General", "Elderly care", "Post-surgery", "Baby care", "ICU"],
+    shifts: ["Day", "Night", "Few hours", "24 hours"],
+    maxCount: 100,         // most people or cars in one entry
+    maxRepeatDays: 30,     // "repeat for the next N days"
+    cutoffHours: 8,        // customers cannot book or cancel within this many hours of the start
+  },
 
   // Time slots used when admins or managers edit a booking.
   slots: ["Morning (6am to 10am)", "Late morning (10am to 1pm)", "Afternoon (1pm to 5pm)", "Evening (5pm to 9pm)"],

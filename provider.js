@@ -177,6 +177,7 @@
       renderPayments();
       loadAttachments();
       if (window.dwListings) window.dwListings.init(profile);
+      if (window.dwProviderAvail) window.dwProviderAvail.init(profile);
       say(status, "Profile saved.", "ok");
     } catch (_) {
       say(status, "Could not save. Please try again or call the Dwaarseva team.", "error");
@@ -269,6 +270,7 @@
       renderPayments();
       loadAttachments();
       if (window.dwListings) window.dwListings.init(profile);
+      if (window.dwProviderAvail) window.dwProviderAvail.init(profile);
     } catch (_) {
       say(msg, "Could not load your profile. Check that the Firestore rules from SETUP.md are published.", "error");
     }

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <title>Who is available | Dwaarseva</title>
+  <meta name="description" content="See which nurses, cabs, plumbers, electricians and other helpers are available near you, and book with Dwaarseva." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav">
+      <a href="index.html" class="brand" aria-label="Dwaarseva home"><img class="brand-logo" src="logo.svg" alt="" width="58" height="58" /><span class="brand-text">Dwaarseva<small class="brand-tag">Seva at your doorstep with reliable people. Trusted Service. Peace of Mind.</small></span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
+      <nav id="menu" class="menu" aria-label="Main">
+        <a href="index.html#services">Services</a>
+        <a href="booking.html">Send a request</a>
+        <a href="providers.html">Providers</a>
+        <a href="login.html" id="auth-link" class="btn btn-small btn-ghost">Login</a>
+        <a href="booking.html" class="btn btn-small">Book now</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container">
+      <h1 class="page-title" id="av-title">Who is available</h1>
+      <p class="section-sub" id="av-sub"></p>
+      <div id="av-pick" class="cards three" hidden></div>
+
+      <div id="av-filters" class="ad-tools" hidden>
+        <select id="av-city" aria-label="City"></select>
+        <input id="av-date" type="date" aria-label="Date" />
+        <button type="button" class="btn btn-small btn-ghost" id="av-refresh">Refresh</button>
+        <a id="av-request" class="btn btn-small btn-ghost" href="booking.html">Send a request instead</a>
+      </div>
+
+      <p id="av-msg" class="form-status" role="status" aria-live="polite"></p>
+      <div id="av-list" class="av-list"></div>
+
+      <section id="av-book" class="pv-card" hidden aria-labelledby="av-book-h">
+        <h2 id="av-book-h">Book</h2>
+        <p id="av-book-sum" class="note"></p>
+        <form id="av-form" class="form flat" novalidate>
+          <label for="av-name">Your name</label>
+          <input id="av-name" name="name" type="text" autocomplete="name" required />
+          <label for="av-phone">Phone number</label>
+          <input id="av-phone" name="phone" type="tel" autocomplete="tel" required />
+
+          <label for="av-community" id="av-community-label">Apartment or community</label>
+          <input id="av-community" name="community" type="text" required />
+          <label for="av-flat" id="av-flat-label">Block and flat number</label>
+          <input id="av-flat" name="flat" type="text" required />
+
+          <div data-av="cab airport">
+            <label for="av-drop">Drop or destination</label>
+            <input id="av-drop" name="drop" type="text" />
+            <label for="av-pass">Number of passengers</label>
+            <input id="av-pass" name="passengers" type="number" min="1" max="20" step="1" />
+          </div>
+          <div data-av="nursing">
+            <label for="av-pname">Patient's name</label>
+            <input id="av-pname" name="patientName" type="text" />
+            <label for="av-page">Patient's age</label>
+            <input id="av-page" name="patientAge" type="number" min="0" max="120" step="1" />
+            <label for="av-care">Care needed</label>
+            <input id="av-care" name="care" type="text" maxlength="200" />
+            <label for="av-days">Number of days</label>
+            <input id="av-days" name="days" type="number" min="1" max="365" step="1" />
+          </div>
+
+          <label for="av-message">Anything else? (optional)</label>
+          <textarea id="av-message" name="message" rows="3" maxlength="500"></textarea>
+
+          <p class="note">No price is shown here. Our team will call you to confirm the time and the price before anything starts.</p>
+          <div class="step-actions">
+            <button type="submit" class="btn" id="av-submit">Book now</button>
+            <button type="button" class="btn btn-ghost" id="av-cancel">Close</button>
+          </div>
+          <p id="av-status" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p class="copy">&copy; <span id="year"></span> Dwaarseva. All rights reserved. <a href="privacy.html">Privacy Policy</a></p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="auth.js"></script>
+  <script src="locations.js"></script>
+  <script src="shop.js"></script>
+  <script src="common.js"></script>
+  <script src="availability.js"></script>
+  <script src="chatbot.js"></script>
+</body>
+</html>
