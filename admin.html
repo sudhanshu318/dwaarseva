@@ -40,6 +40,10 @@
           <button type="button" role="tab" id="tab-providers" class="tab" aria-selected="false">Providers</button>
           <button type="button" role="tab" id="tab-locations" class="tab" aria-selected="false" data-master hidden>Locations</button>
           <button type="button" role="tab" id="tab-managers" class="tab" aria-selected="false" data-master hidden>Managers</button>
+          <button type="button" role="tab" id="tab-listings" class="tab" aria-selected="false">Listings</button>
+          <button type="button" role="tab" id="tab-orders" class="tab" aria-selected="false">Orders</button>
+          <button type="button" role="tab" id="tab-enquiries" class="tab" aria-selected="false">Enquiries</button>
+          <button type="button" role="tab" id="tab-settings" class="tab" aria-selected="false" data-master hidden>Settings</button>
         </div>
 
         <!-- ================= Bookings ================= -->
@@ -179,6 +183,143 @@
           <div id="lc-list"></div>
         </div>
 
+
+        <!-- ================= Listings (approval) ================= -->
+        <div id="ad-listings" hidden>
+          <p class="note">Approve or reject listings from providers in your cities and areas. Customers only see approved listings from verified, active providers. When you approve, the customer price is the provider's price plus the service charge from Settings, rounded up to the next rupee.</p>
+          <div class="ad-tools">
+            <input id="ls-search" type="search" placeholder="Search name or area" aria-label="Search listings" />
+            <select id="ls-service" aria-label="Filter by type" data-services="item">
+              <option value="">All types</option>
+            </select>
+            <select id="ls-status" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="pending">Waiting for approval</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <button type="button" class="btn btn-small btn-ghost" id="ls-refresh">Refresh</button>
+          </div>
+          <p id="ls-count" class="note"></p>
+          <p id="ls-msg" class="form-status" role="status" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead>
+                <tr><th scope="col">Photo</th><th scope="col">Listing</th><th scope="col">Type</th><th scope="col">Area</th>
+                  <th scope="col">Customers see</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody id="ls-body"></tbody>
+            </table>
+          </div>
+          <section id="ls-detail" class="pv-card" hidden aria-live="polite">
+            <h2 id="ls-d-title">Listing</h2>
+            <div id="ls-d-photos" class="lf-photos"></div>
+            <dl id="ls-d-list" class="pr-dl"></dl>
+            <p id="ls-d-calc" class="note"></p>
+            <p id="ls-d-status" class="form-status" role="status" aria-live="polite"></p>
+            <div class="step-actions">
+              <button type="button" class="btn" id="ls-approve">Approve</button>
+              <button type="button" class="btn btn-ghost" id="ls-reject">Reject</button>
+              <button type="button" class="btn btn-ghost" id="ls-d-close">Close</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- ================= Orders ================= -->
+        <div id="ad-orders" hidden>
+          <p class="note">Orders delivered to, or picked up from, your cities and areas. Providers never see customer details.</p>
+          <div class="ad-tools">
+            <input id="or-search" type="search" placeholder="Search name, phone, address" aria-label="Search orders" />
+            <select id="or-status-filter" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="placed">Placed</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="out_for_delivery">Out for delivery</option>
+              <option value="delivered">Delivered</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <button type="button" class="btn btn-small btn-ghost" id="or-refresh">Refresh</button>
+          </div>
+          <p id="or-count" class="note"></p>
+          <p id="or-msg" class="form-status" role="status" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead>
+                <tr><th scope="col">Received</th><th scope="col">Customer</th><th scope="col">Items</th><th scope="col">Total</th>
+                  <th scope="col">Status</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody id="or-body"></tbody>
+            </table>
+          </div>
+          <section id="or-detail" class="pv-card" hidden aria-live="polite">
+            <h2 id="or-d-title">Order</h2>
+            <dl id="or-d-list" class="pr-dl"></dl>
+            <h3>Check</h3>
+            <ul id="or-d-check" class="att-list"></ul>
+            <form id="or-form" class="pr-pay" novalidate>
+              <label for="or-fee">Final delivery charge (₹)</label>
+              <input id="or-fee" name="fee" type="number" min="0" step="1" />
+              <label for="or-note">Note for the team</label>
+              <input id="or-note" name="note" type="text" maxlength="300" />
+              <button type="submit" class="btn btn-small">Save</button>
+              <a id="or-wa" class="btn btn-small btn-ghost" href="#" target="_blank" rel="noopener">Message customer on WhatsApp</a>
+            </form>
+            <p id="or-d-status" class="form-status" role="status" aria-live="polite"></p>
+            <button type="button" class="btn btn-small btn-ghost" id="or-d-close">Close</button>
+          </section>
+        </div>
+
+        <!-- ================= Enquiries (flats and land) ================= -->
+        <div id="ad-enquiries" hidden>
+          <p class="note">Enquiries about flats and land in your cities and areas. Reach out to the customer. The owner's details are never shared with them or the other way round.</p>
+          <div class="ad-tools">
+            <select id="en-status-filter" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="new">New</option>
+              <option value="contacted">Contacted</option>
+              <option value="closed">Closed</option>
+            </select>
+            <button type="button" class="btn btn-small btn-ghost" id="en-refresh">Refresh</button>
+          </div>
+          <p id="en-count" class="note"></p>
+          <p id="en-msg" class="form-status" role="status" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead>
+                <tr><th scope="col">Received</th><th scope="col">Customer</th><th scope="col">Listing</th><th scope="col">Location</th>
+                  <th scope="col">Message</th><th scope="col">Taken by</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody id="en-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ================= Settings (master) ================= -->
+        <div id="ad-settings" hidden>
+          <p class="note">Service charge added on top of the provider's price (GST included, rounded up to the next rupee), delivery distances and the default cancellation time. Customers never see the percentages.</p>
+          <form id="st-form" class="pv-card form flat" novalidate>
+            <h2>Service charge (percent)</h2>
+            <label for="st-food">Home-made food</label>
+            <input id="st-food" name="food" type="number" min="0" max="100" step="1" />
+            <label for="st-item">Reused and home-made items</label>
+            <input id="st-item" name="item" type="number" min="0" max="100" step="1" />
+            <label for="st-prop">Land and flat (sale or rent)</label>
+            <input id="st-prop" name="property" type="number" min="0" max="100" step="1" />
+            <h2>Delivery</h2>
+            <label for="st-free">Free delivery up to (km)</label>
+            <input id="st-free" name="freeKm" type="number" min="0" max="100" step="1" />
+            <label for="st-max">Not deliverable beyond (km)</label>
+            <input id="st-max" name="maxKm" type="number" min="1" max="200" step="1" />
+            <label for="st-fee">Delivery charge between those distances (₹)</label>
+            <input id="st-fee" name="midFee" type="number" min="0" max="10000" step="1" />
+            <h2>Cancellation</h2>
+            <label for="st-hours">Default time customers can cancel (hours after ordering)</label>
+            <input id="st-hours" name="hours" type="number" min="1" max="168" step="1" />
+            <div class="step-actions"><button type="submit" class="btn">Save settings</button></div>
+            <p id="st-msg" class="form-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+
         <!-- ================= Managers (master) ================= -->
         <div id="ad-managers" hidden>
           <p class="note">A manager signs in with Google using the email you enter here, then opens the Manager link in the menu. A manager sees only the cities and areas you give them, for all services.</p>
@@ -219,10 +360,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="auth.js"></script>
   <script src="locations.js"></script>
+  <script src="shop.js"></script>
   <script src="attach.js"></script>
   <script src="common.js"></script>
   <script src="admin.js"></script>
   <script src="admin-providers.js"></script>
   <script src="admin-master.js"></script>
+  <script src="admin-shop.js"></script>
+  <script src="admin-orders.js"></script>
 </body>
 </html>

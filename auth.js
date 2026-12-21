@@ -23,6 +23,9 @@
     listLocations: async () => [],
   };
   window.dwAuth = api;
+  // Resolves once Firebase has reported the first sign-in state (signed in, guest or nobody).
+  let resolveReady;
+  api.ready = new Promise((r) => { resolveReady = r; });
 
   const slug = (s) => String(s || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   api.slug = slug;
@@ -53,7 +56,7 @@
     }
   }
   paintHeader(null);
-  if (!configured) return;
+  if (!configured) { resolveReady(); return; }
 
   firebase.initializeApp(cfg);
   const auth = firebase.auth();
@@ -61,6 +64,8 @@
   const SV = () => firebase.firestore.FieldValue.serverTimestamp();
   const DEL = () => firebase.firestore.FieldValue.delete();
   const pick = (src, keys) => { const o = {}; keys.forEach((k) => { if (k in src) o[k] = src[k]; }); return o; };
+  // Shared with shop.js (listings, orders, enquiries).
+  api.db = db; api.sv = SV; api.del = DEL; api.pick = pick;
   const ts = (b) => (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : Date.now());
 
   api.signIn = (email, pw) => auth.signInWithEmailAndPassword(email, pw);
@@ -293,5 +298,6 @@
     await resolveRole(user);
     paintHeader(user);
     listeners.forEach((cb) => cb(realUser(user)));
+    resolveReady();
   });
 })();

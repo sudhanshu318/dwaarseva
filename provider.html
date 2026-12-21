@@ -114,6 +114,98 @@
           </form>
         </section>
 
+        <section class="pv-card" id="pv-listings-sec" aria-labelledby="pv-lst-h">
+          <h2 id="pv-lst-h">My listings</h2>
+          <p class="note">Sell home-made food, reused or home-made items, or list a flat or land. A manager approves every listing before customers can see it, and any edit needs approval again. Customers see your price plus Dwaarseva's service charge (GST included). They never see your details.</p>
+          <p id="pv-lst-note" class="note"></p>
+          <button type="button" class="btn btn-small" id="pv-lst-new" disabled>Add a listing</button>
+          <p id="pv-lst-status" class="form-status" role="status" aria-live="polite" hidden></p>
+          <div id="pv-lst-list" class="lst-mini-list"></div>
+
+          <form id="pv-lst-form" class="form flat" hidden novalidate>
+            <h3 id="lf-title">Add a listing</h3>
+            <label for="lf-service">What are you listing?</label>
+            <select id="lf-service" name="service"></select>
+
+            <label for="lf-name">Name</label>
+            <input id="lf-name" name="name" type="text" maxlength="80" />
+
+            <label for="lf-desc">Description</label>
+            <textarea id="lf-desc" name="description" rows="3" maxlength="600"></textarea>
+
+            <label for="lf-price" id="lf-price-label">Your price (₹, whole rupees)</label>
+            <input id="lf-price" name="price" type="number" min="1" step="1" inputmode="numeric" />
+
+            <div data-t="food">
+              <label for="lf-veg">Veg or non-veg</label>
+              <select id="lf-veg" name="veg">
+                <option value="">Select</option>
+                <option value="veg">Veg</option>
+                <option value="nonveg">Non-veg</option>
+              </select>
+              <label for="lf-portion">Portion (for example 2 rotis and curry, or 500 ml)</label>
+              <input id="lf-portion" name="portion" type="text" maxlength="60" />
+            </div>
+
+            <div data-t="item">
+              <label for="lf-cond">Condition</label>
+              <select id="lf-cond" name="condition">
+                <option value="used">Used</option>
+                <option value="new">New</option>
+              </select>
+            </div>
+
+            <div data-t="property">
+              <label for="lf-mode">For</label>
+              <select id="lf-mode" name="mode">
+                <option value="sale">Sale</option>
+                <option value="rent">Rent</option>
+              </select>
+              <label for="lf-ptype">Property type</label>
+              <select id="lf-ptype" name="propertyType">
+                <option value="flat">Flat</option>
+                <option value="house">House</option>
+                <option value="land">Land</option>
+              </select>
+              <label for="lf-bed">Bedrooms (0 for land)</label>
+              <input id="lf-bed" name="bedrooms" type="number" min="0" max="20" step="1" />
+              <label for="lf-size">Size (for example 1200 sq ft)</label>
+              <input id="lf-size" name="size" type="text" maxlength="40" />
+            </div>
+
+            <label for="lf-area">Area where this listing is</label>
+            <select id="lf-area" name="area"></select>
+
+            <label for="lf-photo-input">Photos (2 to 5)</label>
+            <input id="lf-photo-input" type="file" accept="image/*" multiple />
+            <p id="lf-photo-count" class="note"></p>
+            <div id="lf-photos" class="lf-photos"></div>
+
+            <div data-t="food item">
+              <label for="lf-cancel">Customers can cancel up to (hours after ordering)</label>
+              <input id="lf-cancel" name="cancelHours" type="number" min="1" max="168" step="1" />
+            </div>
+
+            <label for="lf-addr">Pickup or property address (private, only managers and admins see it)</label>
+            <textarea id="lf-addr" name="address" rows="2" maxlength="300"></textarea>
+            <p class="note">Mark the exact spot on the map. Customers only see an approximate area, never the exact pin.</p>
+            <div id="lf-map"></div>
+
+            <div class="step-actions">
+              <button type="submit" class="btn">Save listing</button>
+              <button type="button" class="btn btn-ghost" id="lf-close">Close</button>
+            </div>
+            <p id="lf-status" class="form-status" role="status" aria-live="polite" hidden></p>
+          </form>
+        </section>
+
+        <section class="pv-card" id="pv-orders-sec" aria-labelledby="pv-ord-h">
+          <h2 id="pv-ord-h">Orders for my items</h2>
+          <p class="note">You see what to prepare and nothing about the customer. Set the pickup time and the expected delivery time. The customer sees the delivery time. Dwaarseva handles delivery.</p>
+          <p id="pv-ord-status" class="form-status" role="status" aria-live="polite" hidden></p>
+          <div id="pv-ord-list"></div>
+        </section>
+
         <section class="pv-card" aria-labelledby="pv-att-h">
           <h2 id="pv-att-h">Attachments</h2>
           <p class="note">Attach a quotation, price list, certificate or work photos. Images and PDFs only, up to 5 files (PDF under 600 KB).</p>
@@ -147,8 +239,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="auth.js"></script>
   <script src="locations.js"></script>
+  <script src="shop.js"></script>
+  <script src="map.js"></script>
   <script src="attach.js"></script>
   <script src="common.js"></script>
+  <script src="listings.js"></script>
   <script src="provider.js"></script>
 </body>
 </html>

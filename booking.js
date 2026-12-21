@@ -15,6 +15,9 @@
   today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
   form.elements.date.min = today.toISOString().slice(0, 10);
   const q = new URLSearchParams(location.search);
+  // Item services (food, items, land/flat) have their own page.
+  const asked = (window.dwServices || []).find((s) => s.name === q.get("service"));
+  if (asked && asked.kind === "item") { location.replace("items.html?service=" + encodeURIComponent(asked.name)); return; }
   const setIfValid = (sel, v) => {
     if (v && [...sel.options].some((o) => o.value === v || o.text === v)) sel.value = v;
   };

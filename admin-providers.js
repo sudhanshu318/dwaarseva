@@ -105,6 +105,8 @@
         try {
           await A.staffUpdateProvider(p.id, fields);
           Object.assign(p, fields);
+          // Customers only see listings from verified, active providers. Update this provider's listings.
+          if (window.dwShop) window.dwShop.syncProviderListings(p.id).catch(() => {});
           say(msg, "Saved " + (p.name || "provider") + ".", "ok");
           render();
         } catch (_) {

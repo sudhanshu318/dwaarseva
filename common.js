@@ -27,11 +27,16 @@
   //   <div data-role-cards>         provider page cards
   const SERVICES = C.services || [];
   window.dwServices = SERVICES;
+  // data-services="service" lists only services booked through the booking form (not item listings).
   document.querySelectorAll("select[data-services]").forEach((sel) => {
     const keep = sel.value;
-    SERVICES.forEach((s) => sel.appendChild(new Option(s.name, s.name)));
+    const kind = sel.dataset.services;   // "service", "item", or empty for all
+    SERVICES.filter((s) => !kind || s.kind === kind).forEach((s) => sel.appendChild(new Option(s.name, s.name)));
     if (keep) sel.value = keep;
   });
+  // Where a service card or chat link should go.
+  window.dwServiceHref = (s) =>
+    (s.kind === "item" ? "items.html?service=" : "booking.html?service=") + encodeURIComponent(s.name);
   function card(s, href) {
     const el = document.createElement(href ? "a" : "article");
     el.className = "card" + (href ? " card-link" : "");
@@ -48,11 +53,25 @@
     return el;
   }
   document.querySelectorAll("[data-service-cards]").forEach((box) =>
-    SERVICES.forEach((s) => box.appendChild(card(s, "booking.html?service=" + encodeURIComponent(s.name))))
+    SERVICES.forEach((s) => box.appendChild(card(s, window.dwServiceHref(s))))
   );
   document.querySelectorAll("[data-role-cards]").forEach((box) =>
     SERVICES.forEach((s) => box.appendChild(card(s, null)))
   );
+
+  // Cart link in the menu, shown once the cart has items (the cart lives in this browser).
+  (function () {
+    if (!menu) return;
+    let n = 0;
+    try { n = (JSON.parse(localStorage.getItem("dwCart") || "[]") || []).length; } catch (_) { n = 0; }
+    if (!n && !/(items|cart|orders)\.html$/.test(location.pathname)) return;
+    const link = document.createElement("a");
+    link.href = "cart.html";
+    link.id = "cart-link";
+    link.textContent = n ? "Cart (" + n + ")" : "Cart";
+    const anchor = document.getElementById("auth-link");
+    menu.insertBefore(link, anchor || null);
+  })();
 
   // Fill social links from config.js
   document.querySelectorAll("[data-social]").forEach((a) => {

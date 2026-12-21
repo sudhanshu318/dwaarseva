@@ -33,10 +33,10 @@ window.DWAARSEVA = {
   services: [
     { name: "Maid services", icon: "🧹", kind: "service", desc: "Cleaning, utensils, laundry and daily housekeeping." },
     { name: "Cook", icon: "🍳", kind: "service", desc: "Daily, part-time or party cooking, matched to your kitchen and taste." },
-    { name: "Home-made food", icon: "🍲", kind: "item", desc: "Fresh, hygienic meals prepared at home and delivered to you." },
+    { name: "Home-made food", icon: "🍲", kind: "item", itemType: "food", desc: "Fresh, hygienic meals prepared at home and delivered to you." },
     { name: "Driver", icon: "🚗", kind: "service", desc: "Daily and on-demand drivers you can rely on." },
     { name: "Delivery services", icon: "📦", kind: "service", desc: "Groceries, parcels and errands within the community." },
-    { name: "Buy and sell", icon: "🛒", kind: "item", desc: "Reused and home-made items from your neighbourhood." },
+    { name: "Buy and sell", icon: "🛒", kind: "item", itemType: "item", desc: "Reused and home-made items from your neighbourhood." },
     { name: "Nursing", icon: "🩺", kind: "service", desc: "Trained nurses for home care, elderly care and post-surgery support." },
     { name: "Labour for loading/unloading", icon: "💪", kind: "service", desc: "Helpers for shifting, loading and unloading." },
     { name: "Helper for party/kitchen", icon: "🎉", kind: "service", desc: "Extra hands for parties, events and kitchen work." },
@@ -45,7 +45,7 @@ window.DWAARSEVA = {
     { name: "AC technician", icon: "❄️", kind: "service", desc: "AC service, repair and installation." },
     { name: "Outstation cab", icon: "🚕", kind: "service", desc: "Comfortable cabs for trips out of town." },
     { name: "Airport cab", icon: "✈️", kind: "service", desc: "On-time pickups and drops to the airport." },
-    { name: "Land/Flat for Sale/Rent", icon: "🏠", kind: "item", desc: "Flats and land listed for sale or rent. Our team will help you." },
+    { name: "Land/Flat for Sale/Rent", icon: "🏠", kind: "item", itemType: "property", desc: "Flats and land listed for sale or rent. Our team will help you." },
     { name: "Other home services", icon: "🛠️", kind: "service", desc: "Need something else? Tell us and we will arrange it on request." },
   ],
 

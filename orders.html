@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <meta name="robots" content="noindex" />
+  <title>My orders | Dwaarseva</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav">
+      <a href="index.html" class="brand" aria-label="Dwaarseva home"><img class="brand-logo" src="logo.svg" alt="" width="58" height="58" /><span class="brand-text">Dwaarseva<small class="brand-tag">Seva at your doorstep with reliable people. Trusted Service. Peace of Mind.</small></span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
+      <nav id="menu" class="menu" aria-label="Main">
+        <a href="index.html#services">Services</a>
+        <a href="providers.html">Providers</a>
+        <a href="login.html" id="auth-link" class="btn btn-small btn-ghost">Login</a>
+        <a href="booking.html" class="btn btn-small">Book now</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container booking-wrap">
+      <h1 class="page-title">My orders</h1>
+      <p class="section-sub">Orders placed on this device, or from your account if you are signed in.</p>
+      <p id="od-msg" class="form-status" role="status" aria-live="polite">Loading...</p>
+      <div id="od-list" class="od-list"></div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p class="copy">&copy; <span id="year"></span> Dwaarseva. All rights reserved. <a href="privacy.html">Privacy Policy</a></p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="auth.js"></script>
+  <script src="locations.js"></script>
+  <script src="shop.js"></script>
+  <script src="common.js"></script>
+  <script src="orders.js"></script>
+  <script src="chatbot.js"></script>
+</body>
+</html>

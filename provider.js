@@ -176,6 +176,7 @@
       renderStatus();
       renderPayments();
       loadAttachments();
+      if (window.dwListings) window.dwListings.init(profile);
       say(status, "Profile saved.", "ok");
     } catch (_) {
       say(status, "Could not save. Please try again or call the Dwaarseva team.", "error");
@@ -190,6 +191,8 @@
     try {
       await A.setProviderActive(want);
       profile.active = want;
+      // Customers only see listings from providers who are verified and active.
+      if (window.dwShop) window.dwShop.syncProviderListings(A.user.uid).catch(() => {});
     } catch (_) {
       activeBox.checked = !want;
       say(msg, "Could not change your status. Please try again.", "error");
@@ -265,6 +268,7 @@
       panel.hidden = false;
       renderPayments();
       loadAttachments();
+      if (window.dwListings) window.dwListings.init(profile);
     } catch (_) {
       say(msg, "Could not load your profile. Check that the Firestore rules from SETUP.md are published.", "error");
     }

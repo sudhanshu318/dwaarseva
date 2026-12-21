@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <meta name="robots" content="noindex" />
+  <title>Your cart | Dwaarseva</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav">
+      <a href="index.html" class="brand" aria-label="Dwaarseva home"><img class="brand-logo" src="logo.svg" alt="" width="58" height="58" /><span class="brand-text">Dwaarseva<small class="brand-tag">Seva at your doorstep with reliable people. Trusted Service. Peace of Mind.</small></span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
+      <nav id="menu" class="menu" aria-label="Main">
+        <a href="index.html#services">Services</a>
+        <a href="orders.html">My orders</a>
+        <a href="providers.html">Providers</a>
+        <a href="login.html" id="auth-link" class="btn btn-small btn-ghost">Login</a>
+        <a href="booking.html" class="btn btn-small">Book now</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container booking-wrap">
+      <h1 class="page-title">Your cart</h1>
+      <p id="ct-msg" class="form-status" role="status" aria-live="polite">Loading...</p>
+
+      <div id="ct-empty" hidden>
+        <p class="section-sub">Your cart is empty.</p>
+        <p>
+          <a class="btn" href="items.html?service=Home-made%20food">Browse home-made food</a>
+          <a class="btn btn-ghost" href="items.html?service=Buy%20and%20sell">Browse items</a>
+        </p>
+      </div>
+
+      <div id="ct-wrap" hidden>
+        <div class="table-wrap">
+          <table class="price-table">
+            <thead><tr><th scope="col">Item</th><th scope="col">Price</th><th scope="col">Quantity</th><th scope="col">Total</th><th scope="col"><span class="sr">Remove</span></th></tr></thead>
+            <tbody id="ct-body"></tbody>
+          </table>
+        </div>
+
+        <dl class="ct-sum">
+          <div><dt>Items</dt><dd id="ct-sub">₹0</dd></div>
+          <div><dt>Delivery</dt><dd id="ct-fee">Set your location</dd></div>
+          <div class="ct-total"><dt>Total to pay on delivery</dt><dd id="ct-total">₹0</dd></div>
+        </dl>
+        <p class="note" id="ct-fee-note"></p>
+
+        <form id="ct-form" class="form" novalidate>
+          <h2>Delivery details</h2>
+          <label for="ct-name">Full name</label>
+          <input id="ct-name" name="name" type="text" autocomplete="name" required />
+          <label for="ct-phone">Phone number</label>
+          <input id="ct-phone" name="phone" type="tel" autocomplete="tel" required />
+          <label for="ct-address">Full delivery address</label>
+          <textarea id="ct-address" name="address" rows="3" required></textarea>
+          <label for="ct-landmark">Landmark (optional)</label>
+          <input id="ct-landmark" name="landmark" type="text" />
+
+          <div id="ct-area" class="loc-fields" hidden>
+            <label for="ct-city">City</label>
+            <select id="ct-city" name="city"></select>
+            <label for="ct-areasel">Area</label>
+            <select id="ct-areasel" name="area"></select>
+          </div>
+
+          <label>Exact delivery location on the map</label>
+          <div id="ct-map"></div>
+
+          <label for="ct-notes">Notes for the delivery (optional)</label>
+          <textarea id="ct-notes" name="notes" rows="2" maxlength="300"></textarea>
+
+          <p class="note">Payment: cash on delivery. The provider will confirm the expected delivery date and time, and you can see it under My orders.</p>
+          <button type="submit" class="btn" id="ct-place">Place order</button>
+          <p id="ct-status" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <section id="ct-done" class="pv-card" hidden aria-live="polite">
+        <h2>Order placed</h2>
+        <p id="ct-done-text"></p>
+        <p>
+          <a class="btn" href="orders.html">See my orders</a>
+          <a class="btn btn-ghost" id="ct-wa" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p class="copy">&copy; <span id="year"></span> Dwaarseva. All rights reserved. <a href="privacy.html">Privacy Policy</a></p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="auth.js"></script>
+  <script src="locations.js"></script>
+  <script src="shop.js"></script>
+  <script src="map.js"></script>
+  <script src="common.js"></script>
+  <script src="cart.js"></script>
+  <script src="chatbot.js"></script>
+</body>
+</html>

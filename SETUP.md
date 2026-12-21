@@ -3,15 +3,17 @@
 This file covers the one-time Firebase setup and the Firestore rules. For the full guide (daily use, roles, testing,
 troubleshooting and the roadmap) see **README.md**.
 
-## 1. Firebase (login, bookings, providers, locations, managers)
+## 1. Firebase (login, bookings, providers, locations, managers, listings, orders)
 1. Create a project at https://console.firebase.google.com and add a Web app.
 2. **Authentication > Sign-in method:** enable **Email/Password**, **Google** and **Anonymous**.
-   Anonymous lets guests place a booking without an account, so managers can see it.
+   Anonymous lets guests place a booking, order or enquiry without an account, so managers can see it.
 3. **Authentication > Settings > Authorized domains:** add `dwaarseva.com`.
 4. Copy the web app config values into `config.js` (`apiKey`, `authDomain`, `projectId`, `appId`).
    These keys are meant to be public. The rules below protect the data.
 5. Create a **Firestore** database (Production mode), open the **Rules** tab, paste the rules below and **Publish**.
    The master admin email appears in the `isMaster()` function. If you change it, change `adminEmails` in `config.js` too.
+
+The rules are long on purpose. Every action in the site is checked here, not only in the page.
 
 ```
 rules_version = '2';
@@ -35,11 +37,27 @@ service cloud.firestore {
         && exists(mgrPath());
     }
     function mgr() { return get(mgrPath()).data; }
+    // A record with scalar fields city and areaKey (bookings, listings, enquiries) inside the manager's scope.
     function inScope(d) {
       return d.get('city', '') in mgr().cities || d.get('areaKey', '') in mgr().areaKeys;
     }
+    // A record with array fields cities and areaKeys (providers, orders) inside the manager's scope.
     function providerInScope(p) {
       return p.get('cities', []).hasAny(mgr().cities) || p.get('areaKeys', []).hasAny(mgr().areaKeys);
+    }
+    function orderInScope(o) {
+      return o.get('cities', []).hasAny(mgr().cities) || o.get('areaKeys', []).hasAny(mgr().areaKeys);
+    }
+    // True when the provider is verified and active right now.
+    function providerOkNow(uid) {
+      let p = get(/databases/$(db)/documents/providers/$(uid)).data;
+      return p.verified == true && p.active == true;
+    }
+
+    // ---------- Settings: anyone can read, only the master edits ----------
+    match /settings/{sid} {
+      allow read: if true;
+      allow write: if isMaster();
     }
 
     // ---------- Locations: anyone can read, only the master edits ----------
@@ -177,6 +195,158 @@ service cloud.firestore {
         allow update: if false;
       }
     }
+
+    // ---------- Listings: food, items, flats and land (Stage 2) ----------
+    // The public record never holds the provider's price or exact pickup spot. Those are in /private/data.
+    match /listings/{lid} {
+      // Customers (and guests) see only approved, available listings from a verified and active provider.
+      allow read: if resource.data.status == 'approved'
+        && resource.data.providerOk == true
+        && resource.data.available == true;
+      allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow read: if isMaster();
+      allow read: if isManager() && resource.data.get('city', '') in mgr().cities;
+      allow read: if isManager() && resource.data.get('areaKey', '') in mgr().areaKeys;
+
+      // Provider creates a listing: pending, no customer price yet.
+      allow create: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid
+        && exists(/databases/$(db)/documents/providers/$(request.auth.uid))
+        && request.resource.data.status == 'pending'
+        && request.resource.data.finalPrice == 0
+        && request.resource.data.available == true
+        && request.resource.data.providerOk == providerOkNow(request.auth.uid)
+        && request.resource.data.type in ['food', 'item', 'property']
+        && request.resource.data.photos.size() >= 2 && request.resource.data.photos.size() <= 5
+        && request.resource.data.keys().hasOnly([
+             'ownerUid', 'type', 'service', 'name', 'description', 'photos', 'city', 'area', 'areaKey', 'lat2', 'lng2',
+             'cancelHours', 'veg', 'portion', 'condition', 'mode', 'propertyType', 'bedrooms', 'size',
+             'status', 'finalPrice', 'available', 'providerOk', 'rejectReason', 'createdAt', 'updatedAt']);
+      // Provider edits content: goes back to pending and loses the customer price until approved again.
+      allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.finalPrice == 0
+        && request.resource.data.providerOk == providerOkNow(request.auth.uid)
+        && request.resource.data.photos.size() >= 2 && request.resource.data.photos.size() <= 5
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'service', 'name', 'description', 'photos', 'city', 'area', 'areaKey', 'lat2', 'lng2',
+             'cancelHours', 'veg', 'portion', 'condition', 'mode', 'propertyType', 'bedrooms', 'size',
+             'status', 'finalPrice', 'providerOk', 'rejectReason', 'updatedAt']);
+      // Provider marks an item sold or available again (no new approval needed).
+      allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['available', 'updatedAt']);
+      // Provider refreshes the verified-and-active flag. It must equal the true value.
+      allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerOk', 'updatedAt'])
+        && request.resource.data.providerOk == providerOkNow(resource.data.ownerUid);
+      // Master and managers in scope: approve, reject, or refresh the flag.
+      allow update: if (isMaster() || (isManager() && inScope(resource.data)))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'finalPrice', 'providerOk', 'rejectReason', 'updatedAt'])
+        && request.resource.data.providerOk == providerOkNow(resource.data.ownerUid)
+        && (request.resource.data.status != 'approved' || request.resource.data.finalPrice > 0);
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow delete: if isMaster();
+
+      // Provider's price, exact pickup pin and address. Owner, master, and managers whose scope covers the listing.
+      match /private/{pid} {
+        allow read, delete: if request.auth != null
+          && get(/databases/$(db)/documents/listings/$(lid)).data.ownerUid == request.auth.uid;
+        allow read: if isMaster();
+        allow read: if isManager() && inScope(get(/databases/$(db)/documents/listings/$(lid)).data);
+        allow create, update: if request.auth != null
+          && getAfter(/databases/$(db)/documents/listings/$(lid)).data.ownerUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['providerPrice', 'lat', 'lng', 'address', 'providerName', 'updatedAt'])
+          && request.resource.data.providerPrice > 0;
+        allow write: if isMaster();
+      }
+    }
+
+    // ---------- Orders (cash on delivery in Stage 2) ----------
+    match /orders/{oid} {
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'placed'
+        && request.resource.data.payment == 'cod'
+        && request.resource.data.lines.size() >= 1 && request.resource.data.lines.size() <= 20
+        && request.resource.data.ownerUids.size() >= 1
+        && request.resource.data.cancelUntil <= request.time + duration.value(7, 'd');
+
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if isMaster();
+      allow get: if isManager() && orderInScope(resource.data);
+
+      // Master and managers in scope: status, final delivery charge, note.
+      allow update: if (isMaster() || (isManager() && orderInScope(resource.data)))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deliveryFee', 'total', 'staffNote', 'updatedAt']);
+      // Customer: cancel while placed or confirmed and before the cancellation time.
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'cancelled'
+        && resource.data.status in ['placed', 'confirmed']
+        && request.time < resource.data.cancelUntil;
+      allow delete: if false;
+    }
+
+    // Which areas an order touches, so managers can find their orders by area.
+    match /orderAreas/{aid} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['orderId', 'city', 'areaKey'])
+        && getAfter(/databases/$(db)/documents/orders/$(request.resource.data.orderId)).data.uid == request.auth.uid;
+      allow read: if isMaster();
+      allow read: if isManager() && resource.data.city in mgr().cities;
+      allow read: if isManager() && resource.data.areaKey in mgr().areaKeys;
+    }
+
+    // What one provider sees of an order: their own lines only, never customer details.
+    match /providerOrders/{poid} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['orderId', 'ownerUid', 'customerUid', 'lines', 'status', 'pickupAt', 'deliveryAt', 'createdAt'])
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.status == 'placed'
+        && getAfter(/databases/$(db)/documents/orders/$(request.resource.data.orderId)).data.uid == request.auth.uid
+        && request.resource.data.ownerUid in getAfter(/databases/$(db)/documents/orders/$(request.resource.data.orderId)).data.ownerUids
+        && poid == request.resource.data.orderId + '__' + request.resource.data.ownerUid;
+      allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow read: if request.auth != null && resource.data.customerUid == request.auth.uid;
+      allow read: if isMaster();
+      allow get: if isManager() && orderInScope(get(/databases/$(db)/documents/orders/$(resource.data.orderId)).data);
+      // Provider sets pickup and expected delivery times.
+      allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pickupAt', 'deliveryAt', 'updatedAt']);
+      // Customer cancels.
+      allow update: if request.auth != null && resource.data.customerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'cancelled';
+      // Staff keep the status in step with the order.
+      allow update: if (isMaster() || (isManager() && orderInScope(get(/databases/$(db)/documents/orders/$(resource.data.orderId)).data)))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------- Enquiries about flats and land. Providers never see these. ----------
+    match /enquiries/{eid} {
+      function claimOk() {
+        return request.resource.data.get('claimedBy', '') == resource.data.get('claimedBy', '')
+          || (resource.data.get('claimedBy', '') == ''
+              && request.resource.data.get('claimedBy', '') == request.auth.token.email.lower())
+          || (resource.data.get('claimedBy', '') == request.auth.token.email.lower()
+              && request.resource.data.get('claimedBy', '') == '');
+      }
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.keys().hasOnly(['uid', 'listingId', 'listingName', 'service', 'name', 'phone', 'message', 'city', 'area', 'areaKey', 'status', 'createdAt']);
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if isMaster();
+      allow read: if isManager() && resource.data.get('city', '') in mgr().cities;
+      allow read: if isManager() && resource.data.get('areaKey', '') in mgr().areaKeys;
+      allow update: if isMaster()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'claimedBy', 'claimedByName', 'updatedAt']);
+      allow update: if isManager() && inScope(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'claimedBy', 'claimedByName', 'updatedAt'])
+        && claimOk();
+      allow delete: if false;
+    }
   }
 }
 ```
@@ -190,22 +360,33 @@ service cloud.firestore {
 1. Sign in at `https://dwaarseva.com/login.html` with the master Google account, then open `admin.html`.
 2. **Locations tab:** add your cities and areas.
 3. **Managers tab:** add managers by their Google email and choose their cities or areas.
-4. Existing service providers: open `provider.html`, tick the areas you serve and press **Save profile** once.
+4. **Settings tab:** check the service charge percentages (food 15, items 10, land and flat 2), the delivery distances
+   (free up to 5 km, 25 rupees up to 10 km, not deliverable beyond) and the default cancellation time (24 hours).
+   Press **Save settings** once so the values are stored.
+5. Existing service providers: open `provider.html`, tick the areas you serve and press **Save profile** once.
    This moves PAN, Aadhaar, bank and UPI into the private record and registers the areas.
 
 ## Pages
 - `index.html` home, services, quick request form, location selector
 - `booking.html` 3-step booking with city and area (guests allowed; signed-in users get history, edit and cancel)
+- `items.html` browse home-made food, reused and home-made items (delivery within 10 km), and flats and land (enquiry)
+- `cart.html` cart and checkout (cash on delivery)
+- `orders.html` my orders: status, expected delivery time, cancel
 - `login.html` customer, manager and master login (email, Google, password reset)
 - `providers.html` information for people who want to work with Dwaarseva, plus an application form
 - `provider-login.html` provider login and sign up
-- `provider.html` provider dashboard: profile, areas, ID and bank details, active switch, rating, services done, payments, attachments
-- `admin.html` master dashboard (Bookings, Providers, Locations, Managers) and manager dashboard (Bookings, Providers)
+- `provider.html` provider dashboard: profile, areas, ID and bank details, active switch, rating, services done, listings, orders for my items, payments, attachments
+- `admin.html` master dashboard (Bookings, Providers, Locations, Managers, Listings, Orders, Enquiries, Settings) and manager dashboard (Bookings, Providers, Listings, Orders, Enquiries)
+
+## Free map and address search
+`map.js` uses Leaflet (copied into `vendor/leaflet/`, so the site hosts it itself) and the free OpenStreetMap map tiles and
+address search. There is no account, key or fee. OpenStreetMap asks for light use, and the site searches only when a
+button is pressed. If traffic grows a lot, move to a hosted tile service.
 
 ## Roles in one table
 | Role | How they get it | Sees and can change |
 |---|---|---|
 | Master admin | Email listed in `config.js` `adminEmails` and in the `isMaster()` rule | Everything |
-| Manager | Master adds their Google email, cities and areas in the Managers tab | Bookings and providers in their cities and areas: edit bookings, take bookings, verify providers, mark active. Cannot see PAN, Aadhaar, bank, UPI or payments |
-| Provider | Signs up at `provider-login.html` | Own profile, own payments, own attachments |
-| Customer / guest | Signs up or books as a guest | Own bookings |
+| Manager | Master adds their Google email, cities and areas in the Managers tab | Bookings, providers, listings, orders and enquiries in their cities and areas. Cannot see PAN, Aadhaar, bank, UPI or payments |
+| Provider | Signs up at `provider-login.html` | Own profile, own listings and their private details, orders for own items (no customer details), own payments |
+| Customer / guest | Signs up or uses the site as a guest | Own bookings, orders and enquiries |

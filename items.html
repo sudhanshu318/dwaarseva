@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <title>Browse | Dwaarseva</title>
+  <meta name="description" content="Home-made food, reused and home-made items, and flats and land near you, from verified Dwaarseva providers." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav">
+      <a href="index.html" class="brand" aria-label="Dwaarseva home"><img class="brand-logo" src="logo.svg" alt="" width="58" height="58" /><span class="brand-text">Dwaarseva<small class="brand-tag">Seva at your doorstep with reliable people. Trusted Service. Peace of Mind.</small></span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
+      <nav id="menu" class="menu" aria-label="Main">
+        <a href="index.html#services">Services</a>
+        <a href="orders.html">My orders</a>
+        <a href="providers.html">Providers</a>
+        <a href="login.html" id="auth-link" class="btn btn-small btn-ghost">Login</a>
+        <a href="booking.html" class="btn btn-small">Book now</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container">
+      <h1 class="page-title" id="it-title">Browse</h1>
+      <p class="section-sub" id="it-sub"></p>
+      <div id="it-pick" class="cards three" hidden></div>
+
+      <section id="it-loc" class="pv-card" hidden aria-labelledby="it-loc-h">
+        <h2 id="it-loc-h">Your delivery location</h2>
+        <p id="it-loc-text" class="note">Not set yet. Set it so we can show items that can be delivered to you (within 10 km).</p>
+        <button type="button" class="btn btn-small" id="it-loc-btn">Set my location</button>
+        <div id="it-map" hidden></div>
+        <div class="step-actions" id="it-loc-actions" hidden>
+          <button type="button" class="btn" id="it-loc-save">Save location</button>
+          <button type="button" class="btn btn-ghost" id="it-loc-cancel">Cancel</button>
+        </div>
+      </section>
+
+      <div id="it-filters" class="ad-tools" hidden>
+        <select id="f-city" aria-label="City"></select>
+        <select id="f-mode" aria-label="Sale or rent">
+          <option value="">Sale or rent</option>
+          <option value="sale">For sale</option>
+          <option value="rent">For rent</option>
+        </select>
+        <select id="f-type" aria-label="Property type">
+          <option value="">Flat, house or land</option>
+          <option value="flat">Flat</option>
+          <option value="house">House</option>
+          <option value="land">Land</option>
+        </select>
+      </div>
+
+      <p id="it-msg" class="form-status" role="status" aria-live="polite"></p>
+      <div id="it-grid" class="listing-grid"></div>
+
+      <section id="enq" class="pv-card" hidden aria-labelledby="enq-h">
+        <h2 id="enq-h">Enquire</h2>
+        <p class="note">Our team will contact you. The owner's details are never shared.</p>
+        <form id="enq-form" class="form flat" novalidate>
+          <label for="enq-name">Your name</label>
+          <input id="enq-name" name="name" type="text" autocomplete="name" required />
+          <label for="enq-phone">Phone number</label>
+          <input id="enq-phone" name="phone" type="tel" autocomplete="tel" required />
+          <label for="enq-msg">Message (optional)</label>
+          <textarea id="enq-msg" name="message" rows="3" maxlength="500"></textarea>
+          <div class="step-actions">
+            <button type="submit" class="btn">Send enquiry</button>
+            <button type="button" class="btn btn-ghost" id="enq-close">Close</button>
+          </div>
+          <p id="enq-status" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p class="copy">&copy; <span id="year"></span> Dwaarseva. All rights reserved. <a href="privacy.html">Privacy Policy</a></p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="auth.js"></script>
+  <script src="locations.js"></script>
+  <script src="shop.js"></script>
+  <script src="map.js"></script>
+  <script src="common.js"></script>
+  <script src="items.js"></script>
+  <script src="chatbot.js"></script>
+</body>
+</html>

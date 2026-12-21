@@ -16,7 +16,7 @@
 
   // ---- Tabs, shared with admin-providers.js and admin-master.js ----
   const tabs = {};
-  ["bookings", "providers", "locations", "managers"].forEach((name) => {
+  ["bookings", "providers", "locations", "managers", "listings", "orders", "enquiries", "settings"].forEach((name) => {
     tabs[name] = { btn: $("tab-" + name), sec: $("ad-" + name), onShow: null };
   });
   const readyCbs = [];
