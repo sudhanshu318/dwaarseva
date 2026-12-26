@@ -57,6 +57,7 @@
             <option selected>Monthly</option>
             <option>One-time</option>
           </select>
+          <p id="b-plan-note" class="note" hidden>Cook and maid services are booked monthly, starting from the date and time you choose. Our team will agree the details with you.</p>
         </fieldset>
 
         <fieldset class="step" data-step="2" hidden>
@@ -89,6 +90,8 @@
           <input id="b-community" name="community" type="text" required />
           <label for="b-flat">Block and flat number</label>
           <input id="b-flat" name="flat" type="text" required />
+          <label for="b-email">Email (optional, for booking updates)</label>
+          <input id="b-email" name="contactEmail" type="email" autocomplete="email" />
           <label for="b-message">Anything else? (optional)</label>
           <textarea id="b-message" name="message" rows="3"></textarea>
           <div class="summary" id="summary" aria-live="polite"></div>
@@ -145,5 +148,6 @@
   <script src="common.js"></script>
   <script src="booking.js"></script>
   <script src="chatbot.js"></script>
+  <script src="i18n.js"></script>
 </body>
 </html>

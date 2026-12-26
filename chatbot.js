@@ -27,6 +27,29 @@
     { keys: ["login", "log in", "sign in", "signup", "sign up", "account", "register"], text: "Create an account to save your details and see your bookings.", links: [{ label: "Login or sign up", href: "login.html" }] },
     { keys: ["contact", "call", "phone", "email", "whatsapp", "talk", "human", "support"], text: "You can reach us at " + (C.phone || "") + " or " + (C.email || "") + ".", links: [{ label: "Chat on WhatsApp", href: "https://wa.me/" + (C.whatsapp || "") }] },
   ];
+  // Words in Hindi and Kannada, so people can type in their own language. They are added to the intents above.
+  const EXTRA = {
+    hi: ["नमस्ते", "ನಮಸ್ಕಾರ"],
+    price: ["कीमत", "दाम", "ಬೆಲೆ", "ದರ"],
+    book: ["बुक", "बुकिंग", "ಬುಕ್", "ಬುಕಿಂಗ್"],
+    maid: ["मेड", "सफाई", "सफ़ाई", "ಮನೆಕೆಲಸ", "ಸ್ವಚ್ಛ"],
+    cook: ["रसोइया", "ಅಡುಗೆ"],
+    food: ["खाना", "ಊಟ", "ಆಹಾರ"],
+    driver: ["ड्राइवर", "ಚಾಲಕ"],
+    delivery: ["डिलीवरी", "ಡೆಲಿವರಿ"],
+    nurse: ["नर्स", "ನರ್ಸ್"],
+    labour: ["मज़दूर", "मजदूर", "ಕಾರ್ಮಿಕ"],
+    plumber: ["प्लंबर", "ಪ್ಲಂಬರ್"],
+    electrician: ["इलेक्ट्रीशियन", "बिजली", "ಎಲೆಕ್ಟ್ರಿಷಿಯನ್"],
+    ac: ["एसी", "ಎಸಿ"],
+    outstation: ["आउटस्टेशन", "ಹೊರಊರು"],
+    airport: ["एयरपोर्ट", "ವಿಮಾನ ನಿಲ್ದಾಣ"],
+    land: ["फ़्लैट", "फ्लैट", "ज़मीन", "ಫ್ಲಾಟ್", "ಜಮೀನು"],
+    login: ["लॉगिन", "ಲಾಗಿನ್"],
+    contact: ["संपर्क", "ಸಂಪರ್ಕ"],
+  };
+  INTENTS.forEach((it) => { const x = EXTRA[it.keys[0]]; if (x) it.keys.push(...x); });
+
   const FALLBACK = { text: "I am not sure about that. Try one of the options below, or talk to our team.", links: [{ label: "Chat on WhatsApp", href: "https://wa.me/" + (C.whatsapp || "") }] };
   const QUICK = ["Services", "Book a service", "Join as provider", "Contact"];
   const QUICK_MAP = { "Services": "services", "Book a service": "book", "Join as provider": "join", "Contact": "contact" };
@@ -38,7 +61,9 @@
     }
     let best = null, score = 0;
     INTENTS.forEach((it) => {
-      const s = it.keys.filter((k) => new RegExp("\\b" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (k.length <= 3 ? "\\b" : "")).test(words)).length;
+      const s = it.keys.filter((k) => (/^[\x00-\x7f]+$/.test(k)
+        ? new RegExp("\\b" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (k.length <= 3 ? "\\b" : "")).test(words)
+        : words.includes(k))).length;
       if (s > score) { score = s; best = it; }
     });
     return best || FALLBACK;

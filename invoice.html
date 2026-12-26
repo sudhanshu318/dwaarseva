@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Tax invoice | Dwaarseva</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header no-print">
+    <div class="container nav">
+      <a href="index.html" class="brand" aria-label="Dwaarseva home"><img class="brand-logo" src="logo.svg" alt="" width="58" height="58" /><span class="brand-text">Dwaarseva</span></a>
+      <nav id="menu" class="menu" aria-label="Main">
+        <a href="orders.html">My orders</a>
+        <a href="login.html" id="auth-link" class="btn btn-small btn-ghost">Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container inv-wrap">
+      <p id="iv-msg" class="form-status no-print" role="status" aria-live="polite">Loading...</p>
+      <div class="no-print inv-actions" id="iv-actions" hidden>
+        <button type="button" class="btn" id="iv-print">Print or save as PDF</button>
+        <a class="btn btn-ghost" href="orders.html">Back to My orders</a>
+      </div>
+
+      <article id="iv-doc" class="inv-doc" hidden>
+        <header class="inv-head">
+          <div>
+            <h1 id="iv-seller-name">DWAARSEVA</h1>
+            <p id="iv-seller-addr" class="inv-small"></p>
+            <p class="inv-small">GSTIN: <strong id="iv-seller-gstin"></strong></p>
+            <p class="inv-small" id="iv-seller-phone"></p>
+          </div>
+          <div class="inv-title">
+            <h2>TAX INVOICE</h2>
+            <p>Invoice no.: <strong id="iv-no"></strong></p>
+            <p>Date: <strong id="iv-date"></strong></p>
+            <p>Order: <strong id="iv-order"></strong></p>
+          </div>
+        </header>
+
+        <section class="inv-parties">
+          <div>
+            <h3>Billed to</h3>
+            <p id="iv-buyer-name" class="inv-strong"></p>
+            <p id="iv-buyer-addr" class="inv-small"></p>
+            <p id="iv-buyer-phone" class="inv-small"></p>
+          </div>
+          <div>
+            <h3>Place of supply</h3>
+            <p id="iv-pos" class="inv-strong"></p>
+            <h3>Payment</h3>
+            <p id="iv-pay" class="inv-small"></p>
+          </div>
+        </section>
+
+        <div class="table-wrap">
+          <table class="inv-table">
+            <thead>
+              <tr>
+                <th scope="col">#</th><th scope="col">Description</th><th scope="col">HSN or SAC</th><th scope="col">Qty</th>
+                <th scope="col">Rate (incl. tax)</th><th scope="col">Taxable value</th><th scope="col">Tax</th><th scope="col">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="iv-lines"></tbody>
+            <tfoot id="iv-foot"></tfoot>
+          </table>
+        </div>
+
+        <p class="inv-small">Prices include GST. The tax amounts above are the GST contained in the prices.</p>
+        <p class="inv-small">This is a computer-generated invoice and does not need a signature.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer no-print">
+    <p class="copy">&copy; <span id="year"></span> Dwaarseva. All rights reserved.</p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="auth.js"></script>
+  <script src="common.js"></script>
+  <script src="invoice.js"></script>
+</body>
+</html>

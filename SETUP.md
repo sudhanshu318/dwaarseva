@@ -1,17 +1,20 @@
 # Dwaarseva site setup
 
-This file covers the one-time Firebase setup and the Firestore rules. For the full guide (daily use, roles, testing,
-troubleshooting and the roadmap) see **README.md**.
+This file covers the one-time Firebase setup, the Firestore rules, and the list of files. For the full guide (daily use, roles,
+testing, troubleshooting, and the weekly backup) see **README.md**.
 
-## 1. Firebase (login, bookings, providers, locations, managers, listings, orders)
+## 1. Firebase (login, bookings, providers, locations, managers, listings, orders, availability, invoices)
 1. Create a project at https://console.firebase.google.com and add a Web app.
 2. **Authentication > Sign-in method:** enable **Email/Password**, **Google** and **Anonymous**.
-   Anonymous lets guests place a booking, order or enquiry without an account, so managers can see it.
+   Anonymous lets guests book, order and send enquiries without an account, so managers can see their records.
 3. **Authentication > Settings > Authorized domains:** add `dwaarseva.com`.
 4. Copy the web app config values into `config.js` (`apiKey`, `authDomain`, `projectId`, `appId`).
    These keys are meant to be public. The rules below protect the data.
 5. Create a **Firestore** database (Production mode), open the **Rules** tab, paste the rules below and **Publish**.
    The master admin email appears in the `isMaster()` function. If you change it, change `adminEmails` in `config.js` too.
+6. **Stay on the free Spark plan.** There is no backend to deploy. Orders, invoices, delivery records and automatic cancelling
+   run in the browser (`lite.js`). Do not upgrade to Blaze. The paid-plan backend in `c:\D_Drive\dwaarseva-backend` is kept for later
+   (README.md, section 14) and is not used. The same rules are in that folder as `firestore.rules`.
 
 The rules are long on purpose. Every action in the site is checked here, not only in the page.
 
@@ -54,10 +57,33 @@ service cloud.firestore {
       return p.verified == true && p.active == true;
     }
 
-    // ---------- Settings: anyone can read, only the master edits ----------
+    // ---------- Settings ----------
+    // public: delivery distances and the cancellation time (customers need them).
+    // app: the service charge percentages (staff only, customers never see them).
+    // tax: GST invoice details (master only).
     match /settings/{sid} {
-      allow read: if true;
+      allow read: if sid == 'public';
+      allow read: if sid == 'app' && (isMaster() || isManager());
+      allow read: if sid == 'tax' && (isMaster() || isManager());   // managers need it to issue an invoice when they mark an order Delivered
       allow write: if isMaster();
+    }
+
+    // ---------- Activity log (Stage 5) ----------
+    // The master and managers write one record for each change they make in the dashboard. Only the master can read
+    // them. Nobody can edit a record. The master's page deletes records older than 12 months (after their "expireAt" date).
+    match /activity/{rid} {
+      allow create: if request.auth != null
+        && (isMaster() || isManager())
+        && request.resource.data.keys().hasOnly(['at', 'by', 'role', 'action', 'summary', 'target', 'expireAt'])
+        && request.resource.data.by == request.auth.token.email.lower()
+        && ((isMaster() && request.resource.data.role == 'master') || (!isMaster() && request.resource.data.role == 'manager'))
+        && request.resource.data.at == request.time
+        && request.resource.data.expireAt is timestamp
+        && request.resource.data.summary is string && request.resource.data.summary.size() <= 300
+        && request.resource.data.action is string && request.resource.data.action.size() <= 40;
+      allow read: if isMaster();
+      allow update: if false;
+      allow delete: if isMaster() && resource.data.expireAt < request.time;
     }
 
     // ---------- Locations: anyone can read, only the master edits ----------
@@ -273,23 +299,40 @@ service cloud.firestore {
       }
     }
 
-    // ---------- Orders (cash on delivery in Stage 2) ----------
+    // ---------- Orders (free plan, "Lite" mode) ----------
+    // The customer's browser creates the order (cash or UPI on delivery). The rules cannot re-check every price, so they check
+    // the shape and that the total equals items plus delivery. The master and managers see a price check in the order details.
     match /orders/{oid} {
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'placed'
-        && request.resource.data.payment == 'cod'
-        && request.resource.data.lines.size() >= 1 && request.resource.data.lines.size() <= 20
-        && request.resource.data.ownerUids.size() >= 1
-        && request.resource.data.cancelUntil <= request.time + duration.value(7, 'd');
-
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;
       allow read: if isMaster();
       allow get: if isManager() && orderInScope(resource.data);
 
-      // Master and managers in scope: status, final delivery charge, note.
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.payment == 'cod'
+        && request.resource.data.status == 'placed'
+        && request.resource.data.paymentStatus == 'cod'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.subtotal is number && request.resource.data.subtotal > 0 && request.resource.data.subtotal <= 200000
+        && request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0 && request.resource.data.deliveryFee <= 500
+        && request.resource.data.total == request.resource.data.subtotal + request.resource.data.deliveryFee
+        && request.resource.data.lines is list && request.resource.data.lines.size() >= 1 && request.resource.data.lines.size() <= 20
+        && request.resource.data.ownerUids is list && request.resource.data.ownerUids.size() >= 1 && request.resource.data.ownerUids.size() <= 20
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.address is string && request.resource.data.address.size() <= 300
+        && request.resource.data.keys().hasOnly([
+             'uid', 'name', 'phone', 'email', 'address', 'landmark', 'notes', 'lat', 'lng', 'pinAddress', 'city', 'area', 'areaKey',
+             'cities', 'areaKeys', 'ownerUids', 'lines', 'subtotal', 'deliveryFee', 'deliveryKm', 'total', 'payment', 'cancelHours',
+             'status', 'paymentStatus', 'cancelUntil', 'createdAt']);
+
+      // Master and managers in scope: status, note, the final delivery charge, the delivery time and the invoice fields.
+      // An online order waiting for payment (or expired) cannot be changed by hand, and the delivery charge of an
+      // online order is locked because the customer has paid that exact amount.
       allow update: if (isMaster() || (isManager() && orderInScope(resource.data)))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deliveryFee', 'total', 'staffNote', 'updatedAt']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deliveryFee', 'total', 'staffNote', 'updatedAt', 'deliveredAt', 'invoiceNo', 'invoiceState', 'invoiceHold'])
+        && !(resource.data.status in ['payment_pending', 'expired'])
+        && (resource.data.get('payment', 'cod') == 'cod'
+            || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['deliveryFee', 'total']));
       // Customer: cancel while placed or confirmed and before the cancellation time.
       allow update: if request.auth != null && resource.data.uid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
@@ -300,24 +343,29 @@ service cloud.firestore {
     }
 
     // Which areas an order touches, so managers can find their orders by area.
+    // Created together with the order, by the customer who places it.
     match /orderAreas/{aid} {
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['orderId', 'city', 'areaKey'])
-        && getAfter(/databases/$(db)/documents/orders/$(request.resource.data.orderId)).data.uid == request.auth.uid;
+        && getAfter(/databases/$(db)/documents/orders/$(request.resource.data.orderId)).data.uid == request.auth.uid
+        && request.resource.data.areaKey in getAfter(/databases/$(db)/documents/orders/$(request.resource.data.orderId)).data.areaKeys
+        && request.resource.data.keys().hasOnly(['orderId', 'city', 'areaKey']);
       allow read: if isMaster();
       allow read: if isManager() && resource.data.city in mgr().cities;
       allow read: if isManager() && resource.data.areaKey in mgr().areaKeys;
     }
 
     // What one provider sees of an order: their own lines only, never customer details.
+    // Created together with the order, by the customer who places it. "payout" (the provider's own price times quantity)
+    // starts at 0 and is filled in by the master or manager when the order is marked Delivered.
     match /providerOrders/{poid} {
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['orderId', 'ownerUid', 'customerUid', 'lines', 'status', 'pickupAt', 'deliveryAt', 'createdAt'])
+        && poid == request.resource.data.orderId + '__' + request.resource.data.ownerUid
         && request.resource.data.customerUid == request.auth.uid
         && request.resource.data.status == 'placed'
+        && request.resource.data.payout == 0
         && getAfter(/databases/$(db)/documents/orders/$(request.resource.data.orderId)).data.uid == request.auth.uid
         && request.resource.data.ownerUid in getAfter(/databases/$(db)/documents/orders/$(request.resource.data.orderId)).data.ownerUids
-        && poid == request.resource.data.orderId + '__' + request.resource.data.ownerUid;
+        && request.resource.data.keys().hasOnly(['orderId', 'ownerUid', 'customerUid', 'lines', 'payout', 'status', 'pickupAt', 'deliveryAt', 'createdAt']);
       allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
       allow read: if request.auth != null && resource.data.customerUid == request.auth.uid;
       allow read: if isMaster();
@@ -329,9 +377,30 @@ service cloud.firestore {
       allow update: if request.auth != null && resource.data.customerUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
         && request.resource.data.status == 'cancelled';
-      // Staff keep the status in step with the order.
+      // Staff keep the status in step with the order, and fill in the payout and delivery time when it is delivered.
       allow update: if (isMaster() || (isManager() && orderInScope(get(/databases/$(db)/documents/orders/$(resource.data.orderId)).data)))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'payout', 'deliveredAt']);
+      allow delete: if false;
+    }
+
+    // ---------- Invoices: created by the master or a manager when an order is marked Delivered ----------
+    match /invoices/{iid} {
+      allow read: if request.auth != null && resource.data.customerUid == request.auth.uid;
+      allow read: if isMaster();
+      allow get: if isManager() && orderInScope(resource.data);
+      allow create: if (isMaster() || (isManager() && orderInScope(request.resource.data)))
+        && request.resource.data.orderId == iid
+        && getAfter(/databases/$(db)/documents/orders/$(iid)).data.invoiceNo == request.resource.data.invoiceNo;
+      allow update, delete: if false;
+    }
+
+    // Invoice number counter, one per financial year. It can only go up by one.
+    match /counters/{cid} {
+      allow read: if isMaster() || isManager();
+      allow create: if (isMaster() || isManager()) && cid.matches('invoice-[0-9]{4}-[0-9]{2}')
+        && request.resource.data.n == 1 && request.resource.data.keys().hasOnly(['n', 'fy']);
+      allow update: if (isMaster() || isManager()) && cid.matches('invoice-[0-9]{4}-[0-9]{2}')
+        && request.resource.data.n == resource.data.n + 1 && request.resource.data.keys().hasOnly(['n', 'fy']);
       allow delete: if false;
     }
 
@@ -358,7 +427,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
              'service', 'city', 'area', 'areaKey', 'date', 'startTime', 'endTime', 'startAt', 'endAt', 'total', 'remaining',
              'ownerUid', 'createdBy', 'status', 'providerOk', 'rejectReason', 'vehicleType', 'seats', 'airport', 'careType', 'shift',
-             'createdAt', 'updatedAt']);
+             'batchId', 'batchSize', 'createdAt', 'updatedAt']);
       // The master, or a manager inside their scope, adds an entry that is live at once.
       // It belongs to a provider, or to nobody (a general pool, ownerUid empty).
       allow create: if (isMaster() || (isManager() && inScope(request.resource.data)))
@@ -370,7 +439,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
              'service', 'city', 'area', 'areaKey', 'date', 'startTime', 'endTime', 'startAt', 'endAt', 'total', 'remaining',
              'ownerUid', 'createdBy', 'status', 'providerOk', 'rejectReason', 'vehicleType', 'seats', 'airport', 'careType', 'shift',
-             'createdAt', 'updatedAt']);
+             'batchId', 'batchSize', 'createdAt', 'updatedAt']);
 
       // The provider refreshes the verified-and-active flag. It must equal the true value.
       allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid
@@ -471,39 +540,60 @@ service cloud.firestore {
 ```
 
 ## 2. Replace placeholders
-- `config.js`: social profile URLs, phone, email, `paymentLink`.
+- `config.js`: social profile URLs, phone, email, `paymentLink`. Leave `razorpayKeyId` empty (online payment is not used on the free plan).
 - `config.js`, `services`: the one list of services used on every page.
 - `chatbot.js`: edit the `INTENTS` list to change bot answers.
 
 ## 3. After publishing the rules
 1. Sign in at `https://dwaarseva.com/login.html` with the master Google account, then open `admin.html`.
-2. **Locations tab:** add your cities and areas.
+2. **Locations tab:** add your cities (with their state) and areas.
 3. **Managers tab:** add managers by their Google email and choose their cities or areas.
-4. **Settings tab:** check the service charge percentages (food 15, items 10, land and flat 2), the delivery distances
-   (free up to 5 km, 25 rupees up to 10 km, not deliverable beyond) and the default cancellation time (24 hours).
-   Press **Save settings** once so the values are stored.
-5. Existing service providers: open `provider.html`, tick the areas you serve and press **Save profile** once.
-   This moves PAN, Aadhaar, bank and UPI into the private record and registers the areas.
+4. **Settings tab:** check the service charge percentages, the delivery distances and the default cancellation time, then press
+   **Save settings** once so the public and staff-only values are stored.
+5. **Settings tab, Invoices (GST):** check the seller details and enter the GST rate and the HSN or SAC code for food, items and delivery.
+6. Existing service providers: open `provider.html`, tick the areas you serve and press **Save profile** once.
+
+## Files of the website (upload to the root of the GitHub repository)
+**Pages:** `index.html`, `booking.html`, `availability.html`, `items.html`, `cart.html`, `orders.html`, `invoice.html`,
+`login.html`, `provider-login.html`, `provider.html`, `providers.html`, `admin.html`, `offline.html`,
+`landing.html`, `thank-you.html`, `privacy.html`
+
+**Scripts:** `config.js`, `states.js`, `auth.js`, `common.js`, `locations.js`, `attach.js`, `shop.js`, `map.js`, `script.js`,
+`booking.js`, `availability.js`, `items.js`, `cart.js`, `orders.js`, `invoice.js`, `login.js`, `providers.js`, `provider.js`,
+`listings.js`, `avail-shared.js`, `provider-avail.js`, `chatbot.js`, `admin.js`, `admin-providers.js`, `admin-master.js`,
+`admin-shop.js`, `admin-orders.js`, `admin-avail.js`, `admin-earnings.js`, `admin-reports.js`, `admin-activity.js`, `lite.js`, `i18n.js`, `lang-hi.js`, `lang-kn.js`, `sw.js`
+
+**Other:** `styles.css`, `logo.svg`, `manifest.webmanifest`, `CNAME`, `robots.txt`, `sitemap.xml`, `README.md`, `SETUP.md`,
+the `icons` folder (4 PNG files) and the `vendor` folder (`vendor/leaflet`, 6 files).
+
+The backend (`c:\D_Drive\dwaarseva-backend`) is **not** uploaded to GitHub Pages.
 
 ## Pages
 - `index.html` home, services, quick request form, location selector
 - `booking.html` 3-step booking with city and area (guests allowed; signed-in users get history, edit and cancel)
 - `availability.html` who is available for each service (date, time window, area, how many are left), with "Book now" and "Send a request"
 - `items.html` browse home-made food, reused and home-made items (delivery within 10 km), and flats and land (enquiry)
-- `cart.html` cart and checkout (cash on delivery)
-- `orders.html` my orders: status, expected delivery time, cancel
+- `cart.html` cart and checkout (cash or UPI on delivery)
+- `orders.html` my orders: status, expected delivery time, cancel, invoice
+- `invoice.html` one GST tax invoice, printable
 - `login.html` customer, manager and master login (email, Google, password reset)
 - `providers.html` information for people who want to work with Dwaarseva, plus an application form
 - `provider-login.html` provider login and sign up
 - `provider.html` provider dashboard: profile, areas, ID and bank details, active switch, rating, services done, listings, availability, orders for my items, payments, attachments
-- `admin.html` master dashboard (Bookings, Providers, Locations, Managers, Listings, Orders, Enquiries, Availability, Settings) and manager dashboard (Bookings, Providers, Listings, Orders, Enquiries, Availability)
+- `admin.html` master dashboard (Bookings, Providers, Locations, Managers, Listings, Orders, Enquiries, Availability, Earnings, Reports, Activity, Settings) and manager dashboard (Bookings, Providers, Listings, Orders, Enquiries, Availability, Reports with counts only)
+
+## Free plan (Lite mode) in short
+There is no backend. `lite.js` does in the browser what the paid backend did:
+- Places item orders (the customer's browser), cash or UPI on delivery. The rules check the order's shape and that total = items + delivery.
+- When the master or a manager marks an order **Delivered**: records the delivery time, the providers' earnings and the GST invoice.
+- Cancels availability bookings still "requested" after 4 hours when staff open the Bookings tab (`autoCancelHours` in `config.js`).
+- **Download backup** in Settings saves the database as one file (weekly, by hand). Old activity-log entries are deleted when the master opens the Activity tab.
+- Not available on the free plan: online payment, refunds, automatic emails, automatic daily backups. They need the Blaze plan and the backend (README.md, section 14).
 
 ## Availability (Stage 3) in short
-- Nothing to switch on in Firebase beyond the rules above. The rules for availability, seats and counted bookings are
-  part of the block in step 5.
 - The counts, the 8-hour cut-off, the repeat limit (30 days) and the option lists (vehicle types, care types, shifts) are
   in `config.js` under `availability`. If you change the 8 hours there, also change the two `duration.value(8, 'h')`
-  places and the 8 in the owner-cancel rule inside the Firestore rules, so the page and the rules agree.
+  places in the Firestore rules, so the page and the rules agree.
 - A booking made from the availability list is marked `counted`. It drops the entry's count when created and gives it back
   when cancelled. Cancel it through the site (or the Bookings tab) so the count returns.
 
@@ -516,6 +606,13 @@ button is pressed. If traffic grows a lot, move to a hosted tile service.
 | Role | How they get it | Sees and can change |
 |---|---|---|
 | Master admin | Email listed in `config.js` `adminEmails` and in the `isMaster()` rule | Everything |
-| Manager | Master adds their Google email, cities and areas in the Managers tab | Bookings, providers, listings, orders, enquiries and availability in their cities and areas. Cannot see PAN, Aadhaar, bank, UPI or payments |
+| Manager | Master adds their Google email, cities and areas in the Managers tab | Bookings, providers, listings, orders, enquiries and availability in their cities and areas. Can issue invoices for orders in their areas. Cannot see PAN, Aadhaar, bank, UPI or payments |
 | Provider | Signs up at `provider-login.html` | Own profile, own listings and their private details, own availability entries with booked counts and agreed times (no customer details), orders for own items (no customer details), own payments |
-| Customer / guest | Signs up or uses the site as a guest | Own bookings, orders and enquiries |
+| Customer / guest | Signs up or uses the site as a guest | Own bookings, orders (cancel), enquiries and invoices |
+
+## Stage 5 in short
+- **Hindi and Kannada:** `i18n.js` with `lang-hi.js` and `lang-kn.js` (customer pages only). Switcher at the top right. See README.md, section 17.
+- **Cook and Maid:** monthly plan only (`plans` in `config.js`).
+- **Reports** and **Activity** tabs in the admin page. The activity log collection `activity` is in the rules above (master read only).
+- **Backup:** the Download backup button in Settings (README.md, section 15). No console steps are needed.
+- **Android app:** steps only, README.md section 16. It needs an empty `.nojekyll` file and `.well-known/assetlinks.json` at the repository root.

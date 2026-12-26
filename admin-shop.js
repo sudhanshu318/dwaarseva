@@ -183,7 +183,82 @@
     } catch (_) { say(out, "Could not save. Only the master admin can change settings, and the Firestore rules must be published.", "error"); }
   });
 
+  // ---- Invoice settings (master) ----
+  const SELLER_DEFAULT = {
+    name: "DWAARSEVA", gstin: "29BGOPM4805N1ZO", state: "Karnataka",
+    address: "Desk No. RK 1920, Unit 101, 139/88, Oxford Towers, Hal Old Airport Rd, Kodihalli, Bangalore, Bengaluru Urban, Karnataka, 560008",
+  };
+  const txForm = $("tx-form");
+  (window.dwStates || []).forEach((s) => txForm.elements.sstate.appendChild(new Option(s, s)));
+
+  function taxReady(x) {
+    if (!x || !x.seller || !x.seller.name || !x.seller.gstin || !x.seller.address || !x.seller.state) return false;
+    return ["food", "item", "delivery"].every((k) => x[k] && x[k].rate !== "" && x[k].rate !== null && x[k].rate !== undefined && String(x[k].code || "").trim() !== "");
+  }
+
+  async function loadTaxForm() {
+    let x = null;
+    try { x = await S.loadTax(); } catch (_) { x = null; }
+    const f = txForm.elements;
+    const s = Object.assign({}, SELLER_DEFAULT, (x && x.seller) || {});
+    f.sname.value = s.name; f.gstin.value = s.gstin; f.address.value = s.address; f.sstate.value = s.state;
+    ["food", "item", "delivery"].forEach((k) => {
+      f[k + "Rate"].value = x && x[k] && x[k].rate !== undefined ? x[k].rate : "";
+      f[k + "Code"].value = x && x[k] && x[k].code ? x[k].code : "";
+    });
+    $("tx-state").textContent = taxReady(x)
+      ? "Invoices are ON. They are created when an order is delivered."
+      : "Invoices are OFF until you enter and save every rate and code below. Delivered orders wait, and you can issue them afterwards.";
+    $("tx-state").className = "note";
+  }
+
+  txForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const out = $("tx-msg");
+    const gstin = f.gstin.value.trim().toUpperCase();
+    if (!f.sname.value.trim() || !f.address.value.trim() || !f.sstate.value) return say(out, "Fill in the seller name, address and state.", "error");
+    if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) return say(out, "The GSTIN does not look right. It has 15 letters and digits.", "error");
+    const tax = { seller: { name: f.sname.value.trim(), gstin, address: f.address.value.trim(), state: f.sstate.value } };
+    for (const k of ["food", "item", "delivery"]) {
+      const rate = f[k + "Rate"].value.trim(), code = f[k + "Code"].value.trim();
+      if (rate === "" || !(Number(rate) >= 0 && Number(rate) <= 40)) return say(out, "Enter the GST rate (0 to 40) for " + k + ".", "error");
+      if (!/^\d{4,8}$/.test(code)) return say(out, "Enter the HSN or SAC code for " + k + " (4 to 8 digits).", "error");
+      tax[k] = { rate: Number(rate), code };
+    }
+    try {
+      await S.saveTax(tax);
+      say(out, "Saved. Invoices are on. Press Issue pending invoices for any delivered order that was waiting.", "ok");
+      loadTaxForm();
+    } catch (_) { say(out, "Could not save. Only the master admin can change this, and the Firestore rules must be published.", "error"); }
+  });
+
+  $("tx-issue").addEventListener("click", async () => {
+    const out = $("tx-msg");
+    say(out, "Issuing invoices...");
+    try {
+      const r = await window.dwLite.issuePending();
+      if (A.log) A.log("invoice.issue", "Issued pending invoices: " + r.issued + " issued, " + r.stillOnHold + " still waiting", "");
+      say(out, "Issued " + r.issued + " invoice" + (r.issued === 1 ? "" : "s") + ". " + r.stillOnHold + " still waiting (open the order to see why).", r.stillOnHold ? "" : "ok");
+    } catch (err) { say(out, (err && err.message) || "Could not issue the invoices. Please try again.", "error"); }
+  });
+
+  // ---- Backup (master): download everything as one file ----
+  $("bk-download").addEventListener("click", async () => {
+    const out = $("bk-dl-msg");
+    const btn = $("bk-download");
+    btn.disabled = true;
+    say(out, "Preparing the backup...");
+    try {
+      const r = await window.dwLite.backup((t) => say(out, t));
+      const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
+      if (A.log) A.log("backup.download", "Backup downloaded (" + total + " records)", "");
+      say(out, "Backup downloaded: " + total + " records." + (r.problems.length ? " Some parts could not be read: " + r.problems.join("; ") + "." : ""), r.problems.length ? "error" : "ok");
+    } catch (err) { say(out, (err && err.message) || "The backup failed. Please try again.", "error"); }
+    btn.disabled = false;
+  });
+
   D.register("listings", () => { if (!loaded) load(); });
-  D.register("settings", loadSettingsForm);
+  D.register("settings", async () => { await loadSettingsForm(); await loadTaxForm(); });
   D.onReady(() => { loaded = false; rows = []; $("ls-detail").hidden = true; });
 })();

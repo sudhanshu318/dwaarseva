@@ -10,7 +10,10 @@
   const stamp = (t) => (t && t.toDate ? t.toDate().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "");
   const when = (iso) => { const d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : ""; };
   const me = () => String((A.user && A.user.email) || "").toLowerCase();
-  const STATUS = { placed: "Placed", confirmed: "Confirmed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
+  const STATUS = { payment_pending: "Payment pending", expired: "Expired", placed: "Placed", confirmed: "Confirmed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
+
+  const PAY = { cod: "Cash on delivery", pending: "Waiting for payment", paid: "Paid online", failed: "Payment failed", expired: "Payment expired", refund_due: "Refund due", refunding: "Refunding", refunded: "Refunded" };
+  const payLabel = (o) => (o.payment === "online" ? (PAY[o.paymentStatus] || o.paymentStatus || "Online") : "Cash on delivery");
 
   // ================= Orders =================
   let orders = [];
@@ -42,14 +45,21 @@
       c.appendChild(document.createTextNode([o.area, o.city].filter(Boolean).join(", ")));
       tr.appendChild(c);
       tr.appendChild(mk("td", "", (o.lines || []).map((l) => l.qty + " x " + l.name).join("; ")));
-      tr.appendChild(mk("td", "", S.inr(o.total)));
+      const tot = mk("td", "", S.inr(o.total));
+      tot.appendChild(document.createElement("br"));
+      tot.appendChild(mk("span", "note", payLabel(o)));
+      tr.appendChild(tot);
       const st = mk("td");
       const sel = mk("select");
       sel.setAttribute("aria-label", "Status of order " + o.id.slice(0, 8));
       Object.keys(STATUS).forEach((k) => { const op = new Option(STATUS[k], k); op.selected = k === o.status; sel.appendChild(op); });
+      sel.disabled = o.status === "payment_pending" || o.status === "expired";
       sel.addEventListener("change", async () => {
         sel.disabled = true;
-        try { await S.staffUpdateOrder(o, { status: sel.value }); o.status = sel.value; say($("or-msg"), "Status updated.", "ok"); }
+        try { await S.staffUpdateOrder(o, { status: sel.value }); o.status = sel.value;
+          if (o.status === "delivered" && o.invoiceNo) say($("or-msg"), "Delivered. Invoice " + o.invoiceNo + " issued.", "ok");
+          else if (o.status === "delivered" && o.invoiceHold) say($("or-msg"), "Delivered. The invoice is waiting: " + o.invoiceHold, "error");
+          else say($("or-msg"), "Status updated.", "ok"); }
         catch (_) { sel.value = o.status; say($("or-msg"), "Could not update the status. You may not have permission for this order.", "error"); }
         sel.disabled = false;
       });
@@ -106,7 +116,15 @@
     pair("Items total", S.inr(o.subtotal));
     pair("Delivery charge now", o.deliveryFee ? S.inr(o.deliveryFee) : "Free");
     pair("Estimated distance", o.deliveryKm + " km (farthest pickup)");
-    pair("Total (cash on delivery)", S.inr(o.total));
+    pair("Total", S.inr(o.total));
+    pair("Payment", payLabel(o));
+    if (o.payment === "online") {
+      pair("Razorpay payment ID", o.razorpayPaymentId || "-");
+      if (o.refundId) pair("Refund ID", o.refundId);
+      if (o.refundError) pair("Last refund error", o.refundError);
+    }
+    if (o.invoiceNo) pair("Invoice", o.invoiceNo);
+    else if (o.invoiceHold) pair("Invoice waiting", o.invoiceHold);
     pair("Cancel allowed until", stamp(o.cancelUntil));
 
     // Provider times.
@@ -118,6 +136,23 @@
         pair("Provider " + (i + 1) + " delivery", d.deliveryAt ? when(d.deliveryAt) : "Not set yet");
         if (d.deliveryAt && d.deliveryAt > latest) latest = d.deliveryAt;
       });
+      // Delivered, but the provider's earnings were not recorded (a manager cannot read prices outside their own areas).
+      const missing = docs.filter((d) => !(Number(d.payout) > 0));
+      if (o.status === "delivered" && missing.length) {
+        if (A.role === "master") {
+          const fix = mk("button", "btn btn-small", "Calculate earnings");
+          fix.type = "button";
+          fix.addEventListener("click", async () => {
+            fix.disabled = true;
+            try {
+              const payouts = await window.dwLite.payoutsFor(o);
+              await Promise.all(docs.map((d) => A.db.collection("providerOrders").doc(d.id).update({ payout: payouts[d.ownerUid] || 0, updatedAt: A.sv() })));
+              fix.textContent = "Done. Reopen the order to see it.";
+            } catch (_) { fix.disabled = false; fix.textContent = "Could not calculate. Try again."; }
+          });
+          pair("Provider earnings", "", fix);
+        } else pair("Provider earnings", "Not recorded yet. The master can calculate it.");
+      }
     } catch (_) { pair("Provider times", "Could not load"); }
 
     // Browser-side totals are not server-checked in Stage 2, so flag anything that looks off.
@@ -138,6 +173,14 @@
     if (!bad) note("Prices and totals look correct.", false);
 
     $("or-fee").value = o.deliveryFee || 0;
+    // The delivery charge is locked once the customer has paid online.
+    $("or-fee").disabled = o.payment === "online";
+    $("or-refund").hidden = !(o.payment === "online" && o.paymentStatus === "refund_due");
+    $("or-refund").disabled = false;
+    $("or-issue").hidden = !(o.status === "delivered" && !o.invoiceNo);
+    $("or-issue").disabled = false;
+    $("or-invoice").hidden = !o.invoiceNo;
+    if (o.invoiceNo) $("or-invoice").href = "invoice.html?order=" + encodeURIComponent(o.id);
     $("or-note").value = o.staffNote || "";
     $("or-wa").href = waLink(o, latest);
     $("or-detail").hidden = false;
@@ -156,6 +199,47 @@
       say($("or-d-status"), "Saved.", "ok");
       renderOrders();
     } catch (_) { say($("or-d-status"), "Could not save. You may not have permission for this order.", "error"); }
+  });
+  $("or-refund").addEventListener("click", async () => {
+    if (!current) return;
+    if (!confirm("Refund " + S.inr(current.total) + " to the customer through Razorpay? This cannot be undone.")) return;
+    const st = $("or-d-status");
+    $("or-refund").disabled = true;
+    say(st, "Sending the refund to Razorpay...");
+    try {
+      const r = await A.call("refundorder", { orderId: current.id });
+      current.paymentStatus = "refunded";
+      current.refundId = r.refundId;
+      say(st, "Refunded. Razorpay refund ID " + r.refundId + ".", "ok");
+      $("or-refund").hidden = true;
+      renderOrders();
+    } catch (err) {
+      say(st, (err && err.message) || "The refund did not go through.", "error");
+      $("or-refund").disabled = false;
+    }
+  });
+  $("or-issue").addEventListener("click", async () => {
+    if (!current) return;
+    const st = $("or-d-status");
+    $("or-issue").disabled = true;
+    say(st, "Issuing the invoice...");
+    try {
+      const r = await window.dwLite.issueInvoice(current.id);
+      if (r.state === "issued") {
+        if (A.log) A.log("invoice.issue", "Invoice " + r.invoiceNo + " for order " + String(current.id).slice(0, 8).toUpperCase(), "orders/" + current.id);
+        current.invoiceNo = r.invoiceNo;
+        say(st, "Invoice " + r.invoiceNo + " issued.", "ok");
+        $("or-issue").hidden = true;
+        $("or-invoice").hidden = false;
+        $("or-invoice").href = "invoice.html?order=" + encodeURIComponent(current.id);
+      } else {
+        say(st, r.reason || "The invoice could not be issued yet.", "error");
+        $("or-issue").disabled = false;
+      }
+    } catch (err) {
+      say(st, (err && err.message) || "Could not issue the invoice. Please try again.", "error");
+      $("or-issue").disabled = false;
+    }
   });
   $("or-d-close").addEventListener("click", () => { $("or-detail").hidden = true; current = null; });
   $("or-search").addEventListener("input", renderOrders);

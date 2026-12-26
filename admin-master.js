@@ -33,6 +33,27 @@
       h.textContent = loc.city;
       card.appendChild(h);
 
+      // The state is needed for the GST on invoices (CGST and SGST inside Karnataka, IGST elsewhere).
+      const sw = document.createElement("div");
+      sw.className = "pr-pay";
+      const sl = document.createElement("label");
+      sl.textContent = "State";
+      const ss = document.createElement("select");
+      ss.setAttribute("aria-label", "State of " + loc.city);
+      ss.appendChild(new Option("Select state", ""));
+      (window.dwStates || []).forEach((s) => ss.appendChild(new Option(s, s)));
+      ss.value = loc.state || "";
+      const sb = document.createElement("button");
+      sb.type = "button"; sb.className = "btn btn-small btn-ghost"; sb.textContent = "Save state";
+      sb.addEventListener("click", async () => {
+        if (!ss.value) return say($("lc-msg"), "Choose a state.", "error");
+        try { await A.saveLocation(loc.city, loc.areas || [], ss.value); await refreshLocations(); say($("lc-msg"), "Saved the state for " + loc.city + ". Press Issue pending invoices in Settings if any invoice was waiting.", "ok"); }
+        catch (_) { say($("lc-msg"), "Could not save the state.", "error"); }
+      });
+      sw.append(sl, ss, sb);
+      if (!loc.state) sw.appendChild(Object.assign(document.createElement("span"), { className: "form-status error", textContent: "State missing: invoices for this city will wait." }));
+      card.appendChild(sw);
+
       const chips = document.createElement("ul");
       chips.className = "chips";
       (loc.areas || []).slice().sort((a, b) => a.localeCompare(b)).forEach((area) => {
@@ -46,7 +67,7 @@
         x.addEventListener("click", async () => {
           if (!confirm("Remove " + area + " from " + loc.city + "? Existing bookings keep their area.")) return;
           try {
-            await A.saveLocation(loc.city, loc.areas.filter((a) => a !== area));
+            await A.saveLocation(loc.city, loc.areas.filter((a) => a !== area), loc.state);
             await refreshLocations();
           } catch (_) { say($("lc-msg"), "Could not remove the area.", "error"); }
         });
@@ -71,7 +92,7 @@
         if (bad(area)) return say($("lc-msg"), "Area name must be 1 to 60 characters and cannot contain | or /.", "error");
         if ((loc.areas || []).some((a) => a.toLowerCase() === area.toLowerCase())) return say($("lc-msg"), "That area already exists.", "error");
         try {
-          await A.saveLocation(loc.city, [...(loc.areas || []), area]);
+          await A.saveLocation(loc.city, [...(loc.areas || []), area], loc.state);
           await refreshLocations();
           say($("lc-msg"), "Added " + area + " to " + loc.city + ".", "ok");
         } catch (_) { say($("lc-msg"), "Could not add the area. Check your Firestore rules.", "error"); }
@@ -92,13 +113,16 @@
     renderScope([], []);
   }
 
+  (window.dwStates || []).forEach((s) => $("lc-form").elements.state.appendChild(new Option(s, s)));
   $("lc-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const city = e.target.elements.city.value.trim();
+    const state = e.target.elements.state.value;
+    if (!state) return say($("lc-msg"), "Choose the state of the city. It is needed for the GST on invoices.", "error");
     if (bad(city)) return say($("lc-msg"), "City name must be 1 to 60 characters and cannot contain | or /.", "error");
     if (locations.some((l) => l.city.toLowerCase() === city.toLowerCase())) return say($("lc-msg"), "That city already exists.", "error");
     try {
-      await A.saveLocation(city, []);
+      await A.saveLocation(city, [], state);
       e.target.reset();
       await refreshLocations();
       say($("lc-msg"), "Added " + city + ". Now add its areas.", "ok");

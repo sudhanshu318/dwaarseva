@@ -21,7 +21,25 @@
   const setIfValid = (sel, v) => {
     if (v && [...sel.options].some((o) => o.value === v || o.text === v)) sel.value = v;
   };
+  // Cook and Maid are booked monthly only (the "plans" list in config.js). Other services offer every plan.
+  const ALL_PLANS = [...form.elements.plan.options].map((o) => ({ text: o.text, value: o.value }));
+  const svcByName = (n) => (window.dwServices || []).find((s) => s.name === n);
+  function plansFor(serviceName) {
+    const s = svcByName(serviceName);
+    return s && s.plans ? ALL_PLANS.filter((p) => s.plans.includes(p.value)) : ALL_PLANS;
+  }
+  function applyPlans() {
+    const sel = form.elements.plan;
+    const list = plansFor(form.elements.service.value);
+    const keep = sel.value;
+    sel.textContent = "";
+    list.forEach((p) => sel.appendChild(new Option(p.text, p.value)));
+    sel.value = list.some((p) => p.value === keep) ? keep : (list.some((p) => p.value === "Monthly") ? "Monthly" : list[0].value);
+    document.getElementById("b-plan-note").hidden = list.length === ALL_PLANS.length;
+  }
+  form.elements.service.addEventListener("change", applyPlans);
   setIfValid(form.elements.service, q.get("service"));
+  applyPlans();
   setIfValid(form.elements.plan, q.get("plan"));
 
   function say(msg, kind) {
@@ -68,6 +86,12 @@
       f.setAttribute("aria-invalid", String(!good));
       if (!good) ok = false;
     });
+    const em = steps[i].querySelector('[name="contactEmail"]');
+    if (em) {
+      const goodEmail = em.value.trim() === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim());
+      em.setAttribute("aria-invalid", String(!goodEmail));
+      if (!goodEmail) ok = false;
+    }
     if (!ok) say("Please fill in the highlighted fields with valid details.", "error");
     else say("");
     return ok;
@@ -162,7 +186,8 @@
     // Reuse the option lists from the main booking form.
     ["plan", "slot"].forEach((n) => {
       f[n].textContent = "";
-      [...form.elements[n].options].filter((o) => o.value !== "").forEach((o) => f[n].appendChild(new Option(o.text, o.value)));
+      const src = n === "plan" ? plansFor(b.service) : [...form.elements[n].options].filter((o) => o.value !== "");
+      src.forEach((o) => f[n].appendChild(new Option(o.text, o.value)));
     });
     f.date.min = form.elements.date.min;
     f.plan.value = b.plan; f.date.value = b.date; f.slot.value = b.slot;
@@ -173,7 +198,7 @@
   }
 
   async function cancelBooking(b) {
-    if (!confirm("Cancel this booking?")) return;
+    if (!confirm(window.dwT ? window.dwT("Cancel this booking?") : "Cancel this booking?")) return;
     try {
       if (b.counted) await window.dwShop.cancelCounted(b);   // also gives the count back
       else await A.cancelMyBooking(b.id);
@@ -216,6 +241,7 @@
       service: f.service.value, plan: f.plan.value, date: f.date.value, slot: f.slot.value,
       name: f.name.value.trim(), phone: f.phone.value.trim(),
       community: f.community.value.trim(), flat: f.flat.value.trim(), message: f.message.value.trim(),
+      contactEmail: f.contactEmail.value.trim().toLowerCase(),
       city: f.city.value, area: f.area.value, areaKey: f.city.value ? window.dwLoc.areaKey(f.city.value, f.area.value) : "",
     };
     const lines = [

@@ -80,6 +80,24 @@
 
   // Guests who book without an account get an anonymous Firebase user, so their booking can be saved
   // and seen by managers. Needs "Anonymous" enabled under Authentication > Sign-in method.
+  // Calls a Firebase Cloud Function (a "callable"). The region must match functionsRegion in config.js and REGION in the backend.
+  api.call = async (name, data) => {
+    if (!firebase.functions) throw new Error("This page cannot reach the server. Please reload it.");
+    const fn = firebase.app().functions(C.functionsRegion || "asia-south1").httpsCallable(name);
+    try {
+      const res = await fn(data || {});
+      if (name === "refundorder") api.log("order.refund", "Refund sent for order " + String((data || {}).orderId || "").slice(0, 8).toUpperCase(), "orders/" + (data || {}).orderId);
+      if (name === "issueinvoice") api.log("invoice.issue", "Invoice " + ((res.data || {}).invoiceNo || "requested") + " for order " + String((data || {}).orderId || "").slice(0, 8).toUpperCase(), "orders/" + (data || {}).orderId);
+      if (name === "issuependinginvoices") api.log("invoice.issue", "Issued pending invoices: " + (res.data || {}).issued + " issued, " + (res.data || {}).stillOnHold + " still waiting", "");
+      return res.data;
+    } catch (e) {
+      // Keep the plain message the server sent, without the technical prefix.
+      const err = new Error((e && e.message) || "Something went wrong. Please try again.");
+      err.code = e && e.code;
+      throw err;
+    }
+  };
+
   api.ensureUser = async () => {
     if (api.user) return api.user;
     const cred = await auth.signInAnonymously();
@@ -108,8 +126,9 @@
     const snap = await db.collection("locations").get();
     return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.city).localeCompare(String(b.city)));
   };
-  api.saveLocation = (city, areas) =>
-    db.collection("locations").doc(slug(city)).set({ city, areas, updatedAt: SV() });
+  // state is the Indian state or union territory of the city. It is needed for the GST on invoices.
+  api.saveLocation = (city, areas, state) =>
+    db.collection("locations").doc(slug(city)).set({ city, areas, state: state || "", updatedAt: SV() });
   api.deleteLocation = (id) => db.collection("locations").doc(id).delete();
 
   // ---- Managers (master only) ----
@@ -291,6 +310,48 @@
     db.collection("providers").doc(uid).collection("payments").add({ ...p, createdAt: SV() });
   api.adminListPayments = async (uid) => {
     const snap = await db.collection("providers").doc(uid).collection("payments").orderBy("createdAt", "desc").limit(200).get();
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  };
+
+  // ---- Activity log ----
+  // The admin pages write one record for each change made by the master or a manager. Only the master can read them,
+  // and they are removed after 12 months (set the TTL policy described in README.md). Changes made directly in the
+  // Firebase console are not recorded.
+  const short = (id) => String(id || "").slice(0, 8);
+  const PRIVATE_KEYS = ["name", "phone", "message", "community", "flat", "address", "details", "email", "note"];
+  const brief = (f) => Object.keys(f || {}).filter((k) => k !== "updatedAt")
+    .map((k) => (PRIVATE_KEYS.includes(k) ? k + " changed" : k + "=" + String(f[k]).slice(0, 60))).join(", ");
+  api.log = (action, summary, target) => {
+    if (!api.user || !api.isStaff()) return Promise.resolve();
+    return db.collection("activity").add({
+      at: SV(), by: myEmail(), role: api.role,
+      action: String(action).slice(0, 40), summary: String(summary).slice(0, 300), target: String(target || "").slice(0, 80),
+      expireAt: firebase.firestore.Timestamp.fromMillis(Date.now() + 365 * 86400000),
+    }).catch(() => {});
+  };
+  // Wraps a function so that, when it succeeds, one line is written to the log.
+  // make(...sameArguments) returns [summary, target].
+  api.logged = (action, fn, make) => async function () {
+    const r = await fn.apply(this, arguments);
+    try { const m = make.apply(null, arguments); api.log(action, m[0], m[1]); } catch (_) { /* logging never blocks the work */ }
+    return r;
+  };
+  api.short = short;
+  api.brief = brief;
+  api.updateBooking = api.logged("booking.update", api.updateBooking, (id, f) => ["Booking " + short(id) + ": " + brief(f), "bookings/" + id]);
+  api.staffUpdateProvider = api.logged("provider.update", api.staffUpdateProvider, (uid, f) => ["Provider " + short(uid) + ": " + brief(f), "providers/" + uid]);
+  api.adminAddPayment = api.logged("provider.payment", api.adminAddPayment, (uid, p) => ["Payment of Rs " + p.amount + " recorded for provider " + short(uid) + " (" + p.service + ", " + p.date + ")", "providers/" + uid]);
+  api.saveLocation = api.logged("location.save", api.saveLocation, (city, areas, state) => ["Location " + city + ": " + (areas || []).length + " areas, state " + (state || "not set"), "locations/" + slug(city)]);
+  api.deleteLocation = api.logged("location.delete", api.deleteLocation, (id) => ["Deleted location " + id, "locations/" + id]);
+  api.saveManager = api.logged("manager.save", api.saveManager, (m) => ["Manager " + String(m.email).toLowerCase() + ": " + ((m.cities || []).length + (m.areaKeys || []).length) + " cities or areas assigned", "managers/" + String(m.email).toLowerCase()]);
+  api.deleteManager = api.logged("manager.delete", api.deleteManager, (email) => ["Removed manager " + String(email).toLowerCase(), "managers/" + String(email).toLowerCase()]);
+
+  // Activity records for the Activity tab (master only, enforced by the Firestore rules).
+  api.listActivity = async (fromMs, toMs, limit) => {
+    const snap = await db.collection("activity")
+      .where("at", ">=", firebase.firestore.Timestamp.fromMillis(fromMs))
+      .where("at", "<=", firebase.firestore.Timestamp.fromMillis(toMs))
+      .orderBy("at", "desc").limit(limit || 1000).get();
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   };
 

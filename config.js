@@ -23,6 +23,14 @@ window.DWAARSEVA = {
   // Managers (limited by city and area) are NOT listed here: the master admin adds them in admin.html.
   adminEmails: ["dwaarseva@gmail.com"],
 
+  // Online payment (Razorpay) is NOT used on the free plan. Leave razorpayKeyId empty. (A Key ID starts with rzp_test_ or rzp_live_.)
+  // The Key ID is public. NEVER put the Key Secret here: it goes only into Firebase (see README.md, Stage 4).
+  // Leave it empty to hide the "Pay online" choice and take cash on delivery only.
+  razorpayKeyId: "",
+
+  // Region of the Firebase Cloud Functions. Must match REGION in the backend's functions/config.js.
+  functionsRegion: "asia-south1",
+
   whatsapp: "919148702403",
   phone: "+91 91487 02403",
   email: "dwaarseva@gmail.com",
@@ -31,8 +39,8 @@ window.DWAARSEVA = {
   // Single list of services used by the home page, booking form, provider forms, admin filters.
   // kind: "item" = listed items with prices (Stage 2), "service" = booked through the booking form.
   services: [
-    { name: "Maid services", icon: "🧹", kind: "service", desc: "Cleaning, utensils, laundry and daily housekeeping." },
-    { name: "Cook", icon: "🍳", kind: "service", desc: "Daily, part-time or party cooking, matched to your kitchen and taste." },
+    { name: "Maid services", icon: "🧹", kind: "service", plans: ["Monthly"], desc: "Cleaning, utensils, laundry and daily housekeeping." },
+    { name: "Cook", icon: "🍳", kind: "service", plans: ["Monthly"], desc: "Daily, part-time or party cooking, matched to your kitchen and taste." },
     { name: "Home-made food", icon: "🍲", kind: "item", itemType: "food", desc: "Fresh, hygienic meals prepared at home and delivered to you." },
     { name: "Driver", icon: "🚗", kind: "service", desc: "Daily and on-demand drivers you can rely on." },
     { name: "Delivery services", icon: "📦", kind: "service", desc: "Groceries, parcels and errands within the community." },
@@ -57,11 +65,13 @@ window.DWAARSEVA = {
     maxCount: 100,         // most people or cars in one entry
     maxRepeatDays: 30,     // "repeat for the next N days"
     cutoffHours: 8,        // customers cannot book or cancel within this many hours of the start
+    autoCancelHours: 4,    // a booking still "requested" after this many hours is cancelled when staff open the Bookings tab
   },
 
   // Time slots used when admins or managers edit a booking.
   slots: ["Morning (6am to 10am)", "Late morning (10am to 1pm)", "Afternoon (1pm to 5pm)", "Evening (5pm to 9pm)"],
   plans: ["Daily", "Weekly", "Monthly", "One-time"],
+  // A service entry with its own "plans" list (Cook and Maid: Monthly only) offers only those plans on the booking forms.
 
   // PLACEHOLDER: paste your hosted payment link (Razorpay / Stripe / PayPal). Used by landing.html.
   // In the provider dashboard, set the "after payment" redirect to https://dwaarseva.com/thank-you.html

@@ -14,17 +14,26 @@ window.dwShop = (function () {
   let settings = null;
   async function loadSettings(force) {
     if (settings && !force) return settings;
-    let s = {};
+    // settings/public (delivery distances, cancellation time) can be read by anyone.
+    // settings/app (the service charge percentages) can be read only by the master and managers.
+    let pub = {}, app = {};
     try {
       if (A.configured) {
-        const d = await A.db.collection("settings").doc("app").get();
-        if (d.exists) s = d.data();
+        const d = await A.db.collection("settings").doc("public").get();
+        if (d.exists) pub = d.data();
       }
     } catch (_) { /* use defaults */ }
+    try {
+      if (A.configured && A.isStaff()) {
+        const d = await A.db.collection("settings").doc("app").get();
+        if (d.exists) app = d.data();
+      }
+    } catch (_) { /* customers cannot read it, which is correct */ }
+    const hours = Number(pub.defaultCancelHours || app.defaultCancelHours);
     settings = {
-      commission: Object.assign({}, DEFAULTS.commission, s.commission || {}),
-      delivery: Object.assign({}, DEFAULTS.delivery, s.delivery || {}),
-      defaultCancelHours: Number(s.defaultCancelHours) > 0 ? Number(s.defaultCancelHours) : DEFAULTS.defaultCancelHours,
+      commission: Object.assign({}, DEFAULTS.commission, app.commission || {}),
+      delivery: Object.assign({}, DEFAULTS.delivery, app.delivery || {}, pub.delivery || {}),
+      defaultCancelHours: hours > 0 ? hours : DEFAULTS.defaultCancelHours,
       maxQty: DEFAULTS.maxQty,
     };
     return settings;
@@ -185,25 +194,48 @@ window.dwShop = (function () {
     db().collection("listings").doc(id).update({ status: "rejected", finalPrice: 0, rejectReason: String(reason || "").slice(0, 300), updatedAt: A.sv() });
 
   // ---- Orders ----
-  // order: customer details and lines. perProvider: [{ownerUid, lines:[{name, qty}]}]. areaKeys: delivery + pickup areas.
-  async function placeOrder(order, perProvider) {
-    const u = await A.ensureUser();
-    const ref = db().collection("orders").doc();
-    const batch = db().batch();
-    batch.set(ref, { ...order, uid: u.uid, status: "placed", payment: "cod", createdAt: A.sv() });
-    perProvider.forEach((p) => {
-      batch.set(db().collection("providerOrders").doc(ref.id + "__" + p.ownerUid), {
-        orderId: ref.id, ownerUid: p.ownerUid, customerUid: u.uid, lines: p.lines,
-        status: "placed", pickupAt: "", deliveryAt: "", createdAt: A.sv(),
-      });
+  // Item orders are created by a Firebase function ("createorder"). It works out the prices, the delivery charge and the
+  // availability itself, so nothing the browser sends about money is trusted.
+  // payload: { method: "online" | "cod", lines: [{listingId, qty}], customer: {...}, location: {...} }
+  // Lite mode: the browser places the order (lite.js). The Stage 4 backend is not used.
+  const createOrder = (payload) => window.dwLite.createOrder(payload);
+
+  let rzpLoading = null;
+  function loadRazorpay() {
+    if (window.Razorpay) return Promise.resolve();
+    if (rzpLoading) return rzpLoading;
+    rzpLoading = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+      s.onload = resolve;
+      s.onerror = () => { rzpLoading = null; reject(new Error("Could not load the payment window. Please check your internet connection.")); };
+      document.head.appendChild(s);
     });
-    (order.areaKeys || []).forEach((k) => {
-      batch.set(db().collection("orderAreas").doc(ref.id + "__" + A.slug(k)), { orderId: ref.id, city: k.split("|")[0], areaKey: k });
-    });
-    await batch.commit();
-    return ref.id;
+    return rzpLoading;
   }
-  async function myOrders() {
+  // Opens Razorpay's payment window. Resolves after the server has confirmed the payment.
+  // Rejects with { dismissed: true } if the customer closes the window without paying.
+  async function payOnline(order, prefill) {
+    const keyId = order.keyId || C.razorpayKeyId;
+    if (!keyId) throw new Error("Online payment is not set up yet.");
+    await loadRazorpay();
+    return new Promise((resolve, reject) => {
+      const rz = new window.Razorpay({
+        key: keyId, amount: Number(order.total) * 100, currency: "INR", name: "Dwaarseva",
+        description: "Order " + String(order.orderId || order.id).slice(0, 8).toUpperCase(),
+        order_id: order.razorpayOrderId, prefill: prefill || {}, theme: { color: "#0f766e" },
+        modal: { ondismiss: () => reject({ dismissed: true }) },
+        handler: async (resp) => {
+          try {
+            await A.call("verifypayment", { orderId: order.orderId || order.id, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature });
+            resolve();
+          } catch (e) { reject(e); }
+        },
+      });
+      rz.on("payment.failed", (resp) => { /* the customer can retry inside the window */ });
+      rz.open();
+    });
+  }  async function myOrders() {
     if (!A.user) return [];
     const snap = await db().collection("orders").where("uid", "==", A.user.uid).get();
     return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(newest).slice(0, 50);
@@ -236,12 +268,34 @@ window.dwShop = (function () {
   // Staff update: status and the final delivery charge. Provider copies get the new status too.
   async function staffUpdateOrder(order, fields) {
     const batch = db().batch();
-    batch.update(db().collection("orders").doc(order.id), { ...A.pick(fields, ["status", "deliveryFee", "total", "staffNote"]), updatedAt: A.sv() });
+    const allowed = ["status", "staffNote"];
+    if (order.payment !== "online") allowed.push("deliveryFee", "total");   // the charge is locked once the customer has paid online
+    const becomesDelivered = fields.status === "delivered" && order.status !== "delivered";
+    const orderFields = { ...A.pick(fields, allowed), updatedAt: A.sv() };
+    if (becomesDelivered) orderFields.deliveredAt = A.sv();
+    batch.update(db().collection("orders").doc(order.id), orderFields);
+    // Delivered: work out each provider's payout (their own price times quantity) and stamp the delivery time.
+    let payouts = null;
+    if (becomesDelivered && window.dwLite) {
+      try { payouts = await window.dwLite.payoutsFor(order); } catch (_) { payouts = null; }
+    }
     if (fields.status) {
-      (order.ownerUids || []).forEach((u) =>
-        batch.update(db().collection("providerOrders").doc(order.id + "__" + u), { status: fields.status, updatedAt: A.sv() }));
+      (order.ownerUids || []).forEach((u) => {
+        const po = { status: fields.status, updatedAt: A.sv() };
+        if (becomesDelivered) { po.deliveredAt = A.sv(); if (payouts) po.payout = payouts[u] || 0; }
+        batch.update(db().collection("providerOrders").doc(order.id + "__" + u), po);
+      });
     }
     await batch.commit();
+    // Delivered: issue the GST invoice. If something is missing (rates, state) the order waits with a reason.
+    if (becomesDelivered && window.dwLite) {
+      try {
+        const r = await window.dwLite.issueInvoice(order.id);
+        if (r.state === "issued") { order.invoiceNo = r.invoiceNo; order.invoiceState = "issued"; }
+        else if (r.state === "hold") { order.invoiceState = "hold"; order.invoiceHold = r.reason; }
+        if (!payouts) order.payoutWarning = true;
+      } catch (_) { /* the master can press Issue invoice later */ }
+    }
   }
   // Providers see only their own lines, never customer details.
   async function myProviderOrders() {
@@ -328,6 +382,7 @@ window.dwShop = (function () {
     const owner = asStaff ? (body.ownerUid || "") : uid;
     const ok = owner ? await providerOkFor(owner) : true;
     const batch = db().batch();
+    const batchId = db().collection("availability").doc().id;   // shared by all days of one repeat
     for (let i = 0; i < days; i++) {
       const date = addDays(body.date, i);
       const ref = db().collection("availability").doc();
@@ -335,7 +390,7 @@ window.dwShop = (function () {
         ...A.pick(body, AV_KEYS), date, ...entryTimes(date, body.startTime, body.endTime),
         total: Number(body.total), remaining: Number(body.total),
         ownerUid: owner, createdBy: uid, status: asStaff ? "approved" : "pending", providerOk: ok, rejectReason: "",
-        createdAt: A.sv(), updatedAt: A.sv(),
+        batchId, batchSize: days, createdAt: A.sv(), updatedAt: A.sv(),
       });
     }
     await batch.commit();
@@ -404,7 +459,9 @@ window.dwShop = (function () {
     if (b.counted && fields.status === "cancelled" && b.status !== "cancelled") {
       const rest = { ...fields };
       delete rest.status;
-      return cancelCounted(b, A.pick(rest, A.STAFF_BOOKING_FIELDS));
+      await cancelCounted(b, A.pick(rest, A.STAFF_BOOKING_FIELDS));
+      if (A.log) A.log("booking.cancel", "Booking " + (A.short ? A.short(b.id) : b.id) + " cancelled, count returned to the availability entry", "bookings/" + b.id);
+      return;
     }
     await A.updateBooking(b.id, fields);
     if (b.counted && (fields.agreedAt !== undefined || fields.status)) {
@@ -417,16 +474,54 @@ window.dwShop = (function () {
   }
 
   // ---- Settings (master) ----
-  const saveSettings = (s) => db().collection("settings").doc("app").set({ ...s, updatedAt: A.sv() });
+  // Delivery distances and the cancellation time are public. The service charge percentages are staff only.
+  async function saveSettings(s) {
+    const batch = db().batch();
+    batch.set(db().collection("settings").doc("public"), { delivery: s.delivery, defaultCancelHours: s.defaultCancelHours, updatedAt: A.sv() });
+    batch.set(db().collection("settings").doc("app"), { commission: s.commission, updatedAt: A.sv() });
+    await batch.commit();
+  }
+  // GST invoice details: seller, and the GST rate and HSN or SAC code for food, items and delivery. Master only.
+  async function loadTax() {
+    const d = await db().collection("settings").doc("tax").get();
+    return d.exists ? d.data() : null;
+  }
+  const saveTax = (t) => db().collection("settings").doc("tax").set({ ...t, updatedAt: A.sv() });
+
+  // ---- Earnings (master): what each provider earned from delivered item orders ----
+  async function deliveredProviderOrders() {
+    const snap = await db().collection("providerOrders").where("status", "==", "delivered").limit(3000).get();
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+  const staffPaymentTotal = async (uid) => (await A.adminListPayments(uid));
+
+  // Changes made by the master or a manager are written to the activity log (see README.md, Activity log).
+  const L = A.logged || ((action, fn) => fn);
+  const sh = A.short || ((x) => String(x || "").slice(0, 8));
+  const logApproveListing = L("listing.approve", approveListing, (id, price) => ["Listing " + sh(id) + " approved, customer price Rs " + price, "listings/" + id]);
+  const logRejectListing = L("listing.reject", rejectListing, (id, reason) => ["Listing " + sh(id) + " rejected: " + String(reason || "no reason").slice(0, 100), "listings/" + id]);
+  const logStaffUpdateOrder = L("order.update", staffUpdateOrder, (order, f) => ["Order " + sh(order.id).toUpperCase() + ": " + (A.brief ? A.brief(f) : ""), "orders/" + order.id]);
+  const logUpdateEnquiry = L("enquiry.update", updateEnquiry, (id, f) => ["Enquiry " + sh(id) + ": " + (A.brief ? A.brief(f) : ""), "enquiries/" + id]);
+  const logApproveAvail = L("availability.approve", approveAvailability, (e) => ["Availability approved: " + e.service + " on " + e.date + " in " + (e.area || e.city || "an area"), "availability/" + e.id]);
+  const logRejectAvail = L("availability.reject", rejectAvailability, (id, reason) => ["Availability " + sh(id) + " rejected: " + String(reason || "no reason").slice(0, 100), "availability/" + id]);
+  const logCreateAvail = L("availability.add", createAvailability, (body, days, asStaff) => {
+    if (!asStaff) throw new Error("provider entry");   // a provider's own entry is not a staff change
+    return ["Availability added: " + body.service + " on " + body.date + " (" + days + (days === 1 ? " day" : " days") + ", " + body.total + " available)", ""];
+  });
+  const logAdjustAvail = L("availability.counts", adjustAvailability, (id, total, left) => ["Availability " + sh(id) + " counts set to " + left + " of " + total, "availability/" + id]);
+  const logDeleteAvail = L("availability.delete", deleteAvailability, (id) => ["Availability " + sh(id) + " deleted", "availability/" + id]);
+  const logSaveSettings = L("settings.save", saveSettings, () => ["Settings changed (service charge, delivery rules, cancellation time)", "settings"]);
+  const logSaveTax = L("settings.tax", saveTax, () => ["Invoice (GST) settings changed", "settings/tax"]);
+  const logCancelCounted = L("booking.cancel", cancelCounted, (b) => ["Booking " + sh(b.id) + " cancelled, count returned to the availability entry", "bookings/" + b.id]);
 
   return {
     DEFAULTS, loadSettings, services, itemServices, typeOf, finalPrice, distanceKm, round2, deliveryFee, inr, cart, pin,
     browseListings, getListing, listingPrivate, providerOkFor, myListings, saveListing, deleteListing, setAvailable,
-    syncProviderListings, staffListings, approveListing, rejectListing,
-    placeOrder, myOrders, providerOrderDocs, cancelOrder, staffOrders, staffUpdateOrder, myProviderOrders, setProviderTimes,
-    addEnquiry, staffEnquiries, updateEnquiry, saveSettings,
+    syncProviderListings, staffListings, approveListing: logApproveListing, rejectListing: logRejectListing,
+    createOrder, payOnline, loadRazorpay, deliveredProviderOrders, staffPaymentTotal, loadTax, saveTax: logSaveTax, myOrders, providerOrderDocs, cancelOrder, staffOrders, staffUpdateOrder: logStaffUpdateOrder, myProviderOrders, setProviderTimes,
+    addEnquiry, staffEnquiries, updateEnquiry: logUpdateEnquiry, saveSettings: logSaveSettings,
     beforeCutoff, time12, dateLabel, addDays, ymd,
-    browseAvailability, myAvailability, staffAvailability, createAvailability, approveAvailability, rejectAvailability,
-    adjustAvailability, deleteAvailability, seatsFor, bookAvailability, cancelCounted, staffSetBooking,
+    browseAvailability, myAvailability, staffAvailability, createAvailability: logCreateAvail, approveAvailability: logApproveAvail, rejectAvailability: logRejectAvail,
+    adjustAvailability: logAdjustAvail, deleteAvailability: logDeleteAvail, seatsFor, bookAvailability, cancelCounted: logCancelCounted, staffSetBooking,
   };
 })();

@@ -310,3 +310,57 @@ code { background: var(--alt); padding: .1rem .35rem; border-radius: 6px; }
 .av-where { font-weight: 600; }
 .av-seats { margin-top: .4rem; }
 .av-seats .note { margin: .15rem 0; }
+
+/* Stage 4: payment choice, invoice */
+.pay-pick { border: 1px solid var(--border); border-radius: 12px; padding: .75rem 1rem; margin: .75rem 0; }
+.pay-pick legend { font-weight: 600; padding: 0 .4rem; }
+.pay-pick .check { margin: .3rem 0; }
+.inv-wrap { max-width: 900px; }
+.inv-actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.inv-doc { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 1.75rem; }
+.inv-head { display: flex; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; border-bottom: 2px solid var(--brand); padding-bottom: 1rem; margin-bottom: 1rem; }
+.inv-head h1 { font-size: 1.6rem; margin: 0 0 .25rem; color: var(--brand-dark); }
+.inv-title { text-align: right; }
+.inv-title h2 { font-size: 1.3rem; margin: 0 0 .25rem; }
+.inv-title p, .inv-head p, .inv-parties p { margin: .1rem 0; }
+.inv-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; margin-bottom: 1rem; }
+.inv-parties h3 { font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: .5rem 0 .15rem; font-family: "Inter", sans-serif; }
+.inv-small { font-size: .9rem; color: var(--muted); }
+.inv-strong { font-weight: 600; }
+.inv-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.inv-table th, .inv-table td { border: 1px solid var(--border); padding: .45rem .55rem; text-align: left; vertical-align: top; }
+.inv-table thead th { background: var(--alt); }
+.inv-table .num { text-align: right; }
+.inv-table .pre { white-space: pre-line; }
+.inv-table .strong { font-weight: 700; }
+@media print {
+  .no-print, .fab, .chat, .site-footer { display: none !important; }
+  body { background: #fff; }
+  .section { padding: 0; }
+  .inv-doc { border: 0; padding: 0; }
+}
+
+/* Stage 5: language switcher, fonts for Hindi and Kannada */
+.lang-select { margin-left: 1rem; padding: .4rem .6rem; border: 1px solid var(--border); border-radius: 999px; background: #fff; font: inherit; font-size: .9rem; color: var(--ink); cursor: pointer; }
+.menu { margin-left: auto; }
+html[lang="hi"] body, html[lang="kn"] body { font-family: "Inter", "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Kannada", "Mangal", "Tunga", system-ui, sans-serif; }
+html[lang="hi"] h1, html[lang="hi"] h2, html[lang="hi"] h3, html[lang="hi"] .brand,
+html[lang="kn"] h1, html[lang="kn"] h2, html[lang="kn"] h3, html[lang="kn"] .brand { font-family: "Fraunces", "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Kannada", "Mangal", "Tunga", serif; line-height: 1.35; }
+html[lang="hi"] .brand-tag, html[lang="kn"] .brand-tag { line-height: 1.4; }
+@media (max-width: 820px) {
+  .nav-toggle { margin-left: auto; }
+  .menu { margin-left: 0; }
+}
+
+/* Stage 5: reports and activity log */
+.admin-table th.num, .admin-table td.num { text-align: right; white-space: nowrap; }
+.admin-table tfoot th { background: var(--alt); }
+.rp-notes { margin: .75rem 0 0; padding-left: 1.2rem; }
+@media print {
+  body.print-report .site-header, body.print-report .site-footer, body.print-report .ad-tabs, body.print-report #ad-title,
+  body.print-report #ad-role, body.print-report #ad-msg, body.print-report .ad-tools, body.print-report .fab, body.print-report .chat,
+  body.print-report #ad-panel > div:not(#ad-reports) { display: none !important; }
+  body.print-report #ad-reports { display: block !important; }
+  body.print-report .table-wrap { overflow: visible; }
+  body.print-report .admin-table { min-width: 0; font-size: .8rem; }
+}

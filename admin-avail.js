@@ -47,8 +47,11 @@
         const a = mk("button", "btn btn-small", "Approve");
         a.type = "button";
         a.addEventListener("click", async () => {
+          // A repeat of several days is approved in one go.
+          const group = e.batchId ? rows.filter((x) => x.batchId === e.batchId && x.status === "pending") : [e];
+          if (group.length > 1 && !confirm("This request covers " + group.length + " days. Approve all of them?")) return;
           a.disabled = true;
-          try { await S.approveAvailability(e); say($("am-msg"), "Approved.", "ok"); load(); }
+          try { await Promise.all(group.map((x) => S.approveAvailability(x))); say($("am-msg"), group.length > 1 ? "Approved " + group.length + " entries." : "Approved.", "ok"); load(); }
           catch (_) { say($("am-msg"), "Could not approve. You may not have permission for this entry.", "error"); a.disabled = false; }
         });
         const r = mk("button", "btn btn-small btn-ghost", "Reject");
@@ -56,7 +59,8 @@
         r.addEventListener("click", async () => {
           const reason = prompt("Reason for rejecting (the provider will see this):", "");
           if (reason === null) return;
-          try { await S.rejectAvailability(e.id, reason); load(); } catch (_) { say($("am-msg"), "Could not reject.", "error"); }
+          const group = e.batchId ? rows.filter((x) => x.batchId === e.batchId && x.status === "pending") : [e];
+          try { await Promise.all(group.map((x) => S.rejectAvailability(x.id, reason))); load(); } catch (_) { say($("am-msg"), "Could not reject.", "error"); }
         });
         act.append(a, document.createTextNode(" "), r, document.createTextNode(" "));
       }

@@ -77,9 +77,13 @@
             <input id="av-days" name="days" type="number" min="1" max="365" step="1" />
           </div>
 
+          <label for="av-email">Email (optional, for booking updates)</label>
+          <input id="av-email" name="contactEmail" type="email" autocomplete="email" />
+
           <label for="av-message">Anything else? (optional)</label>
           <textarea id="av-message" name="message" rows="3" maxlength="500"></textarea>
 
+          <p id="av-plan-note" class="note" hidden>Cook and maid services are booked monthly, starting from the date and time you choose. Our team will agree the details with you.</p>
           <p class="note">No price is shown here. Our team will call you to confirm the time and the price before anything starts.</p>
           <div class="step-actions">
             <button type="submit" class="btn" id="av-submit">Book now</button>
@@ -105,5 +109,6 @@
   <script src="common.js"></script>
   <script src="availability.js"></script>
   <script src="chatbot.js"></script>
+  <script src="i18n.js"></script>
 </body>
 </html>

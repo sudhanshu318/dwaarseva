@@ -87,6 +87,7 @@
     $("av-flat-label").textContent = cab ? "Pickup landmark or flat number" : "Block and flat number";
     document.querySelectorAll("#av-form [data-av]").forEach((el) => { el.hidden = !el.dataset.av.split(" ").includes(t); });
     say($("av-status"), "");
+    $("av-plan-note").hidden = !(svc.plans && svc.plans.length);
     $("av-book").hidden = false;
     $("av-book").scrollIntoView({ behavior: "smooth", block: "start" });
     $("av-name").focus();
@@ -101,6 +102,8 @@
     const name = f.name.value.trim(), phone = f.phone.value.trim();
     const community = f.community.value.trim(), flat = f.flat.value.trim();
     if (!name || !/^[+\d][\d\s-]{6,}$/.test(phone) || !community || !flat) return say(st, "Please fill in your name, a valid phone number and your address.", "error");
+    const contactEmail = f.contactEmail.value.trim().toLowerCase();
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) return say(st, "That email address does not look right.", "error");
     const t = svc.availType || "";
     const extra = {};
     const put = (k, v) => { v = String(v || "").trim(); if (v) extra[k] = v.slice(0, 200); };
@@ -112,8 +115,8 @@
     if (t === "cab" || t === "airport") { put("drop", f.drop.value); put("passengers", f.passengers.value); }
     if (t === "nursing") { put("patientName", f.patientName.value); put("patientAge", f.patientAge.value); put("care", f.care.value); put("days", f.days.value); }
     const booking = {
-      service: e.service, plan: "One-time", date: e.date, slot: S.time12(e.startTime) + " to " + S.time12(e.endTime),
-      name, phone, community, flat, message: f.message.value.trim(),
+      service: e.service, plan: (svc.plans && svc.plans[0]) || "One-time", date: e.date, slot: S.time12(e.startTime) + " to " + S.time12(e.endTime),
+      name, phone, community, flat, message: f.message.value.trim(), contactEmail,
       city: e.city || "", area: e.area || "", areaKey: e.areaKey || "", extra,
     };
     const btn = $("av-submit");
@@ -121,7 +124,7 @@
     say(st, "Booking...");
     try {
       await S.bookAvailability(e, selected.qty, booking);
-      try { localStorage.setItem("dwCust", JSON.stringify({ name, phone, address: community, landmark: flat })); } catch (_) { /* ignore */ }
+      try { localStorage.setItem("dwCust", JSON.stringify({ name, phone, email: contactEmail, address: community, landmark: flat })); } catch (_) { /* ignore */ }
       const text = "Hi Dwaarseva, I booked " + selected.qty + " x " + e.service + " for " + S.dateLabel(e.date) + ", " + booking.slot + ".";
       st.className = "form-status ok";
       st.textContent = "Booked. Our team will call you to confirm the time and the price. ";
@@ -179,6 +182,7 @@
     f.phone.value = last.phone || "";
     f.community.value = last.address || "";
     f.flat.value = last.landmark || "";
+    f.contactEmail.value = last.email || "";
     await load();
   }
   init();

@@ -3,6 +3,24 @@ const FORMSPREE_URL = "https://formspree.io/f/xdegagbk";
 const form = document.getElementById("booking-form");
 const status = document.getElementById("form-status");
 
+// Cook and Maid are booked monthly only (the "plans" list in config.js). Other services offer every plan.
+(function () {
+  if (!form) return;
+  const planSel = form.elements.plan, svcSel = form.elements.service, note = document.getElementById("plan-note");
+  if (!planSel || !svcSel) return;
+  const ALL = [...planSel.options].map((o) => ({ text: o.text, value: o.value }));
+  function apply() {
+    const s = (window.dwServices || []).find((x) => x.name === svcSel.value);
+    const list = s && s.plans ? ALL.filter((p) => s.plans.includes(p.value)) : ALL;
+    const keep = planSel.value;
+    planSel.textContent = "";
+    list.forEach((p) => planSel.appendChild(new Option(p.text, p.value)));
+    planSel.value = list.some((p) => p.value === keep) ? keep : list[0].value;
+    if (note) note.hidden = list.length === ALL.length;
+  }
+  svcSel.addEventListener("change", apply);
+})();
+
 if (form) form.addEventListener("submit", (e) => {
   e.preventDefault();
   let valid = true;

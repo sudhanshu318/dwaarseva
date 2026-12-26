@@ -7,7 +7,7 @@
   const msg = $("od-msg");
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
-  const LABEL = { placed: "Placed", confirmed: "Confirmed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
+  const LABEL = { payment_pending: "Payment pending", placed: "Placed", confirmed: "Confirmed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled", expired: "Expired" };
   const when = (iso) => { const d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : ""; };
   const stamp = (t) => (t && t.toDate ? t.toDate().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "");
 
@@ -22,16 +22,64 @@
     const ul = mk("ul", "od-lines");
     (o.lines || []).forEach((l) => ul.appendChild(mk("li", "", l.qty + " x " + l.name + "  (" + S.inr(l.unitPrice * l.qty) + ")")));
     c.appendChild(ul);
-    c.appendChild(mk("p", "", "Items " + S.inr(o.subtotal) + ", delivery " + (o.deliveryFee ? S.inr(o.deliveryFee) : "free") + ". Total " + S.inr(o.total) + ", cash on delivery."));
+    const payText = o.payment === "online" ? "paid online" : "cash on delivery";
+    c.appendChild(mk("p", "", "Items " + S.inr(o.subtotal) + ", delivery " + (o.deliveryFee ? S.inr(o.deliveryFee) : "free") + ". Total " + S.inr(o.total) + ", " + payText + "."));
+
+    // Online payment status
+    const ps = o.paymentStatus;
+    const payNote = mk("p", "note");
+    if (o.status === "payment_pending") {
+      const left = o.expiresAt && o.expiresAt.toMillis ? Math.max(0, Math.ceil((o.expiresAt.toMillis() - Date.now()) / 60000)) : 0;
+      payNote.textContent = left > 0 ? "Payment not completed yet. This order is held for about " + left + " more minute" + (left === 1 ? "" : "s") + "." : "Payment time is over. This order will expire shortly.";
+      c.appendChild(payNote);
+      if (left > 0) {
+        const pay = mk("button", "btn btn-small", "Pay now");
+        pay.type = "button";
+        pay.addEventListener("click", async () => {
+          pay.disabled = true;
+          try { await S.payOnline({ id: o.id, total: o.total, razorpayOrderId: o.razorpayOrderId }, { name: o.name, email: o.email || "", contact: o.phone }); load(); }
+          catch (err) {
+            pay.disabled = false;
+            msg.textContent = err && err.dismissed ? "Payment not completed." : ((err && err.message) || "The payment could not be confirmed.");
+            msg.className = "form-status error";
+          }
+        });
+        c.appendChild(pay);
+      }
+    } else if (o.status === "expired") {
+      payNote.textContent = "Payment was not completed in time, so this order expired. You were not charged. If money was taken from your account it will be refunded.";
+      c.appendChild(payNote);
+    } else if (ps === "refund_due") {
+      payNote.textContent = "Your order was cancelled. We will refund the full amount to your original payment method soon.";
+      c.appendChild(payNote);
+    } else if (ps === "refunding") {
+      payNote.textContent = "Your refund is being processed.";
+      c.appendChild(payNote);
+    } else if (ps === "refunded") {
+      payNote.textContent = "Refunded. It usually reaches your account in 5 to 7 working days.";
+      c.appendChild(payNote);
+    } else if (ps === "failed") {
+      payNote.textContent = "The last payment attempt failed.";
+      c.appendChild(payNote);
+    }
+
+    // Tax invoice, issued when the order is delivered
+    if (o.invoiceNo) {
+      const inv = mk("a", "btn btn-small btn-ghost", "View invoice " + o.invoiceNo);
+      inv.href = "invoice.html?order=" + encodeURIComponent(o.id);
+      c.appendChild(inv);
+    } else if (o.status === "delivered") {
+      c.appendChild(mk("p", "note", "Your invoice will appear here shortly."));
+    }
     c.appendChild(mk("p", "note", "Delivery to: " + o.address));
 
     // Expected delivery, set by the provider.
     const times = mk("div", "od-times");
     c.appendChild(times);
     try {
-      const docs = await S.providerOrderDocs(o);
+      const docs = (o.status === "payment_pending" || o.status === "expired") ? [] : await S.providerOrderDocs(o);
       const set = docs.map((d) => d.deliveryAt).filter(Boolean).sort();
-      if (o.status === "cancelled") times.textContent = "";
+      if (o.status === "cancelled" || o.status === "payment_pending" || o.status === "expired") times.textContent = "";
       else if (set.length) times.textContent = "Expected delivery: " + when(set[set.length - 1]) + (docs.length > 1 ? " (latest of your providers)" : "");
       else times.textContent = "Waiting for the provider to confirm the expected delivery date and time.";
     } catch (_) { times.textContent = ""; }
@@ -41,7 +89,7 @@
       const b = mk("button", "btn btn-small btn-ghost", "Cancel order");
       b.type = "button";
       b.addEventListener("click", async () => {
-        if (!confirm("Cancel this order?")) return;
+        if (!confirm(window.dwT ? window.dwT("Cancel this order?") : "Cancel this order?")) return;
         b.disabled = true;
         try { await S.cancelOrder(o); load(); }
         catch (_) { b.disabled = false; msg.textContent = "Could not cancel. Please call " + (C.phone || "us") + "."; msg.className = "form-status error"; }

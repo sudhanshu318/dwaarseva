@@ -1,0 +1,158 @@
+Stages 1 to 4 are fully built. Nothing more is waiting on me except fixes for anything the tests turn up. The Firestore rules and the backend have never run against real Firebase or Razorpay, so the first real test is yours.
+
+Actions on you, in order
+--------------------------
+1. Firebase console (dwaarseva-3afef)
+
+Enable Anonymous sign-in (Authentication, Sign-in method).
+Check dwaarseva.com is in Authorized domains.
+Upgrade to the Blaze plan and set a budget alert (README section 14.3).
+Publish the rules from SETUP.md (Firestore, Rules). Do this close to step 4, because once these rules are live, item orders work only through the backend.
+2. GitHub uploads
+
+The Stage 4 files: 4 new and 22 changed (README section 3.3).
+Stage 2 and 3 files and the vendor folder, if you haven't uploaded them yet.
+The icons folder, if 
+icon-192.png
+ still shows a 404.
+3. Set up in the admin page (after the upload)
+
+Add your cities with their state, and the areas in each.
+Add managers.
+Press Save settings once.
+Fill in Settings > Invoices: GST rate and HSN or SAC code for food, items and delivery. Ask your CA, and check the seller details I pre-filled.
+Providers open their dashboard, tick their areas and press Save profile once.
+4. Backend, on the other Windows computer (README section 14)
+
+Copy the c:\D_Drive\dwaarseva-backend folder across.
+Install Node and the Firebase tools, and run firebase login.
+Create Razorpay test keys, and a Gmail app password for dwaarseva@gmail.com.
+Save the three secrets with firebase functions:secrets:set. Never paste the Key Secret into a chat or a file.
+Run firebase deploy --only functions, then add the webhook in Razorpay.
+Put the Key ID in 
+.env
+ and in the website's config.js (razorpayKeyId), then upload config.js.
+5. Test with the checklist in README section 9, steps 9 to 18. Send me any error message and I'll fix it.
+
+Decisions for you
+Ask your CA to confirm the invoice treatment: DWAARSEVA invoices the full amount with delivery on its own line, and no provider appears on it.
+Read privacy.html once before launch.
+When ready to go live: complete Razorpay KYC, switch to live keys (README section 14.11), and make one small real payment and refund it.
+Older items still open
+Replace the placeholder social media links in config.js once the accounts exist.
+Set up the WhatsApp Business greeting and quick replies.
+The installable app is only a web app so far. The Android APK through PWABuilder hasn't been built.
+Add a second admin email later, if you want one (README section 8).
+
+
+Alternative to backhend installation
+---------------------------------------
+What the backend folder is for
+The website runs entirely in the visitor's browser, and anything in a browser can be read or changed by a determined visitor. Some jobs can't be trusted to a browser, so they run on Google's servers instead. The backend folder holds the code for those jobs:
+
+Taking payments safely. Razorpay needs a secret key. If it sat in the website files, anyone could view it and misuse your account.
+Creating item orders. The server recalculates prices and the delivery charge, so nobody can edit the total in their browser and pay less.
+Refunds, invoices and numbering. These need the secret key and strictly ordered invoice numbers.
+Emails. These need the Gmail password, which must also stay secret.
+Jobs that run by themselves. Expiring unpaid orders and cancelling unconfirmed bookings happen on a timer, even when nobody has the site open.
+The folder isn't part of the website and isn't uploaded to GitHub. It goes to Firebase, where it runs as "Cloud Functions".
+
+Why installing on another computer
+The code has to be sent to Firebase with a command-line tool. That tool needs Node.js and firebase-tools installed. Nothing in the project forces it to be a different computer. I suggested another one because you told me not to install anything on this one. Any computer works, including this one, if you change your mind.
+
+An option with nothing to install
+Google Cloud Shell is a command window that runs in your browser, and I expect it to have Node ready. You would upload the backend folder to it and run the same commands from there. I haven't checked that its tools are current, so treat it as an option to try, not a guarantee. If you'd like to use it, I can write the exact steps, and Firebase's own deployment guide covers it too.
+
+Either way, you only need to deploy once, plus again whenever the backend code changes. The website itself never needs these tools.
+
+Yes. I've packed the backend into a zip, so you can deploy it from your browser with nothing installed. The new steps are below, and I haven't added them to README.md yet.
+
+The zip
+File: 
+dwaarseva-backend.zip
+ (about 32 KB)
+What's in it: The backend code only. It has no secrets and no node_modules.
+Made with: Windows' built-in tar, so nothing was installed on this computer.
+Steps with Google Cloud Shell
+Cloud Shell is a command window that runs in your browser. Google's documentation says it comes with the Firebase CLI and Node.js already installed, and that opened from the Firebase console it's already signed in to your account.
+
+1. Before you start (all in your browser)
+
+Do the Blaze plan upgrade and budget alert (README section 14.3).
+Create your Razorpay test keys (14.4) and the Gmail app password (14.5).
+2. Open Cloud Shell
+
+Firebase console, project dwaarseva-3afef, then the Cloud Shell terminal icon in the left menu.
+Click the open in new window icon so you get the full Cloud Shell with its menus.
+Test it with firebase projects:list. If it asks you to sign in, run firebase login --no-localhost and follow the prompts.
+3. Upload the zip
+
+In Cloud Shell, open the three-dot More menu and choose Upload.
+Pick dwaarseva-backend.zip from your computer.
+In the terminal:
+bash
+
+unzip -o dwaarseva-backend.zip -d dwaarseva-backend
+cd dwaarseva-backend
+firebase use dwaarseva-3afef
+4. Settings and secrets
+
+bash
+
+printf 'RAZORPAY_KEY_ID=rzp_test_yourKeyIdHere\n' > functions/.env
+openssl rand -hex 16
+The second command prints a random text. Copy it, because it is your webhook secret. Then save the three secrets. Each command asks you to paste a value (nothing is shown as you paste, and Ctrl+Shift+V pastes):
+
+bash
+
+firebase functions:secrets:set RAZORPAY_KEY_SECRET
+firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET
+firebase functions:secrets:set GMAIL_APP_PASSWORD
+If it asks to enable the Secret Manager API, answer Y. Never paste the Key Secret into this chat.
+
+5. Deploy
+
+bash
+
+cd functions
+npm install
+cd ..
+firebase deploy --only functions
+This takes several minutes. Answer Y to enabling APIs, and type 1 if it asks how many days to keep old images.
+If it says "Permission denied" about the Eventarc service agent, wait 3 to 5 minutes and run firebase deploy --only functions again. That is normal on the first deploy.
+If it warns that the Node version differs from 22, you can ignore the warning.
+At the end, copy the web address of razorpaywebhook.
+6. Finish in your browser
+
+Add the webhook in Razorpay (README 14.9), using that address and your webhook secret. Tick payment.captured, order.paid and payment.failed.
+Put the Key ID in the website's config.js as razorpayKeyId and upload it to GitHub.
+Run the Stage 4 tests (README section 9, steps 9 to 18).
+Limits
+Cloud Shell turns off after a period of inactivity, but your uploaded files stay in its storage. To change the code later, upload a new zip and deploy again.
+The Firebase console's own terminal panel is small. The new-window version is easier for pasting.
+
+
+I've added the Cloud Shell steps as Option A in README.md section 14. The other-computer route is now Option B. The guide in 
+DEPLOY.md
+ matches, and SETUP.md points to it. I checked that the headings and commands came out correctly. The steps themselves are untested.
+
+What changed
+Section 14 intro: A short table compares Option A (browser, nothing to install) with Option B (another Windows computer), so you can pick one.
+New section 14.A: The full Cloud Shell steps.
+A1: Get the zip.
+A2: Open Cloud Shell from the Firebase console.
+A3: Upload and unpack the zip.
+A4: Region check, Key ID file, webhook secret and the three secrets.
+A5: Deploy.
+A6: Carry on with 14.8 to 14.12.
+It also covers later changes, and what to do if Cloud Shell asks you to sign in.
+Option B headings: The old tool-install headings (14.0, 14.1, 14.6, 14.7) now say they are for Option B.
+Shared steps: Blaze plan, Razorpay keys, Gmail app password, rules, webhook, switching the website on and going live are used by both options.
+Section 3.4: It mentions both options.
+Zip file: 
+dwaarseva-backend.zip
+ is ready to upload. It has no secrets in it.
+Things to know
+First test: The Cloud Shell steps follow Google's description of Cloud Shell. Your first deploy there is the real test. If a command fails, send me the exact error and I'll fix the steps.
+Mac: If unzip or openssl is ever missing in Cloud Shell, tell me and I'll give you an alternative.
+Nothing else changed: You can deploy with either option, and the website files you upload to GitHub are the same.

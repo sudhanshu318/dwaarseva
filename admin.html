@@ -44,6 +44,9 @@
           <button type="button" role="tab" id="tab-orders" class="tab" aria-selected="false">Orders</button>
           <button type="button" role="tab" id="tab-enquiries" class="tab" aria-selected="false">Enquiries</button>
           <button type="button" role="tab" id="tab-availability" class="tab" aria-selected="false">Availability</button>
+          <button type="button" role="tab" id="tab-reports" class="tab" aria-selected="false">Reports</button>
+          <button type="button" role="tab" id="tab-earnings" class="tab" aria-selected="false" data-master hidden>Earnings</button>
+          <button type="button" role="tab" id="tab-activity" class="tab" aria-selected="false" data-master hidden>Activity</button>
           <button type="button" role="tab" id="tab-settings" class="tab" aria-selected="false" data-master hidden>Settings</button>
         </div>
 
@@ -180,6 +183,7 @@
           <p class="note">Cities and areas that customers, providers and managers can choose. Only the master admin can change them.</p>
           <form id="lc-form" class="ad-tools" novalidate>
             <input name="city" type="text" maxlength="60" placeholder="New city, for example Bengaluru" aria-label="New city" required />
+            <select name="state" aria-label="State of the city" required><option value="">Select state</option></select>
             <button type="submit" class="btn btn-small">Add city</button>
           </form>
           <p id="lc-msg" class="form-status" role="status" aria-live="polite"></p>
@@ -235,6 +239,8 @@
             <input id="or-search" type="search" placeholder="Search name, phone, address" aria-label="Search orders" />
             <select id="or-status-filter" aria-label="Filter by status">
               <option value="">All statuses</option>
+              <option value="payment_pending">Payment pending</option>
+              <option value="expired">Expired</option>
               <option value="placed">Placed</option>
               <option value="confirmed">Confirmed</option>
               <option value="out_for_delivery">Out for delivery</option>
@@ -267,6 +273,11 @@
               <button type="submit" class="btn btn-small">Save</button>
               <a id="or-wa" class="btn btn-small btn-ghost" href="#" target="_blank" rel="noopener">Message customer on WhatsApp</a>
             </form>
+            <div class="pr-pay">
+              <button type="button" class="btn btn-small" id="or-refund" hidden>Refund full amount</button>
+              <button type="button" class="btn btn-small" id="or-issue" hidden>Issue invoice</button>
+              <a id="or-invoice" class="btn btn-small btn-ghost" href="#" target="_blank" rel="noopener" hidden>View invoice</a>
+            </div>
             <p id="or-d-status" class="form-status" role="status" aria-live="polite"></p>
             <button type="button" class="btn btn-small btn-ghost" id="or-d-close">Close</button>
           </section>
@@ -386,6 +397,80 @@
           </section>
         </div>
 
+        <!-- ================= Reports ================= -->
+        <div id="ad-reports" hidden>
+          <p class="note">Pick a report and a date range. <span id="rp-note-role"></span> Orders are counted on the day they were delivered, bookings on the day they were made, and the GST summary on each invoice's issue date. Cancelled and refunded orders are left out of sales.</p>
+          <div class="ad-tools">
+            <label for="rp-type">Report</label>
+            <select id="rp-type"></select>
+            <label for="rp-from">From</label>
+            <input id="rp-from" type="date" />
+            <label for="rp-to">To</label>
+            <input id="rp-to" type="date" />
+            <button type="button" class="btn btn-small" id="rp-go">Show</button>
+            <button type="button" class="btn btn-small btn-ghost" id="rp-csv">Export CSV</button>
+            <button type="button" class="btn btn-small btn-ghost" id="rp-print">Print or save as PDF</button>
+          </div>
+          <p id="rp-msg" class="form-status" role="status" aria-live="polite"></p>
+          <h2 id="rp-title"></h2>
+          <p id="rp-count" class="note"></p>
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead id="rp-head"></thead>
+              <tbody id="rp-body"></tbody>
+              <tfoot id="rp-foot"></tfoot>
+            </table>
+          </div>
+          <ul id="rp-notes" class="note rp-notes"></ul>
+        </div>
+
+        <!-- ================= Activity log (master) ================= -->
+        <div id="ad-activity" hidden>
+          <p class="note">Changes made in this dashboard by the master and by managers, newest first. Entries are kept for 12 months. A change made directly in the Firebase console is not recorded here.</p>
+          <div class="ad-tools">
+            <label for="ac-from">From</label>
+            <input id="ac-from" type="date" />
+            <label for="ac-to">To</label>
+            <input id="ac-to" type="date" />
+            <select id="ac-who" aria-label="Filter by person"><option value="">Everyone</option></select>
+            <select id="ac-type" aria-label="Filter by kind of change"></select>
+            <input id="ac-search" type="search" placeholder="Search the details" aria-label="Search the activity log" />
+            <button type="button" class="btn btn-small" id="ac-go">Show</button>
+            <button type="button" class="btn btn-small btn-ghost" id="ac-csv">Export CSV</button>
+          </div>
+          <p id="ac-count" class="note"></p>
+          <p id="ac-msg" class="form-status" role="status" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead>
+              <tbody id="ac-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ================= Earnings (master) ================= -->
+        <div id="ad-earnings" hidden>
+          <p class="note">What each provider earned from delivered item orders (the provider's own price times quantity, never the service charge), minus the payments you recorded for them. Use it to decide payouts. Cancelled and refunded orders are not counted. "Paid" counts every payment record for that provider in the date range, including any not related to item orders.</p>
+          <div class="ad-tools">
+            <label for="ea-from">From</label>
+            <input id="ea-from" type="date" />
+            <label for="ea-to">To</label>
+            <input id="ea-to" type="date" />
+            <button type="button" class="btn btn-small" id="ea-go">Show</button>
+            <button type="button" class="btn btn-small btn-ghost" id="ea-csv">Export CSV</button>
+          </div>
+          <p id="ea-msg" class="form-status" role="status" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table class="price-table admin-table">
+              <thead>
+                <tr><th scope="col">Provider</th><th scope="col">Delivered orders</th><th scope="col">Earned</th><th scope="col">Paid</th><th scope="col">Still to pay</th></tr>
+              </thead>
+              <tbody id="ea-body"></tbody>
+              <tfoot id="ea-foot"></tfoot>
+            </table>
+          </div>
+        </div>
+
         <!-- ================= Settings (master) ================= -->
         <div id="ad-settings" hidden>
           <p class="note">Service charge added on top of the provider's price (GST included, rounded up to the next rupee), delivery distances and the default cancellation time. Customers never see the percentages.</p>
@@ -410,6 +495,48 @@
             <div class="step-actions"><button type="submit" class="btn">Save settings</button></div>
             <p id="st-msg" class="form-status" role="status" aria-live="polite"></p>
           </form>
+
+          <form id="tx-form" class="pv-card form flat" novalidate>
+            <h2>Invoices (GST)</h2>
+            <p class="note">Invoices for item orders are created when an order is Delivered. They stay off until every rate and code below is filled in. Prices already include GST, so these rates are used to split the tax out of the price. Please confirm the values with your CA.</p>
+            <p id="tx-state" class="note"></p>
+            <h3>Seller (shown on every invoice)</h3>
+            <label for="tx-name">Name</label>
+            <input id="tx-name" name="sname" type="text" maxlength="100" />
+            <label for="tx-gstin">GSTIN</label>
+            <input id="tx-gstin" name="gstin" type="text" maxlength="15" autocapitalize="characters" />
+            <label for="tx-addr">Address</label>
+            <textarea id="tx-addr" name="address" rows="3" maxlength="300"></textarea>
+            <label for="tx-sstate">State</label>
+            <select id="tx-sstate" name="sstate"><option value="">Select state</option></select>
+            <h3>GST rate (percent) and HSN or SAC code</h3>
+            <label for="tx-food-r">Home-made food: rate</label>
+            <input id="tx-food-r" name="foodRate" type="number" min="0" max="40" step="0.01" />
+            <label for="tx-food-c">Home-made food: HSN or SAC code</label>
+            <input id="tx-food-c" name="foodCode" type="text" maxlength="12" />
+            <label for="tx-item-r">Reused and home-made items: rate</label>
+            <input id="tx-item-r" name="itemRate" type="number" min="0" max="40" step="0.01" />
+            <label for="tx-item-c">Reused and home-made items: HSN or SAC code</label>
+            <input id="tx-item-c" name="itemCode" type="text" maxlength="12" />
+            <label for="tx-del-r">Delivery charge: rate</label>
+            <input id="tx-del-r" name="deliveryRate" type="number" min="0" max="40" step="0.01" />
+            <label for="tx-del-c">Delivery charge: HSN or SAC code</label>
+            <input id="tx-del-c" name="deliveryCode" type="text" maxlength="12" />
+            <div class="step-actions">
+              <button type="submit" class="btn">Save invoice settings</button>
+              <button type="button" class="btn btn-ghost" id="tx-issue">Issue pending invoices</button>
+            </div>
+            <p id="tx-msg" class="form-status" role="status" aria-live="polite"></p>
+          </form>
+
+          <section id="bk-card" class="pv-card form flat">
+            <h2>Backup</h2>
+            <p class="note">Downloads everything in the database (bookings, orders, invoices, listings, providers with their private details, settings and the activity log) as one file on this computer. Do this once a week and keep the last few files somewhere safe, for example a Google Drive folder. The file holds personal details, so keep it private.</p>
+            <div class="step-actions">
+              <button type="button" class="btn" id="bk-download">Download backup</button>
+            </div>
+            <p id="bk-dl-msg" class="form-status" role="status" aria-live="polite"></p>
+          </section>
         </div>
 
         <!-- ================= Managers (master) ================= -->
@@ -450,9 +577,12 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+  <script src="states.js"></script>
   <script src="auth.js"></script>
   <script src="locations.js"></script>
   <script src="shop.js"></script>
+  <script src="lite.js"></script>
   <script src="attach.js"></script>
   <script src="common.js"></script>
   <script src="admin.js"></script>
@@ -462,5 +592,8 @@
   <script src="admin-orders.js"></script>
   <script src="avail-shared.js"></script>
   <script src="admin-avail.js"></script>
+  <script src="admin-earnings.js"></script>
+  <script src="admin-reports.js"></script>
+  <script src="admin-activity.js"></script>
 </body>
 </html>

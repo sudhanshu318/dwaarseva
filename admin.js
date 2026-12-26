@@ -16,7 +16,7 @@
 
   // ---- Tabs, shared with admin-providers.js and admin-master.js ----
   const tabs = {};
-  ["bookings", "providers", "locations", "managers", "listings", "orders", "enquiries", "availability", "settings"].forEach((name) => {
+  ["bookings", "providers", "locations", "managers", "listings", "orders", "enquiries", "availability", "reports", "earnings", "activity", "settings"].forEach((name) => {
     tabs[name] = { btn: $("tab-" + name), sec: $("ad-" + name), onShow: null };
   });
   const readyCbs = [];
@@ -206,6 +206,8 @@
       rows = await A.listStaffBookings();
       say(msg, "");
       render();
+      // Lite mode: availability bookings still "requested" after the time limit are cancelled here.
+      if (window.dwLite) window.dwLite.autoCancel(rows).then((n) => { if (n) { render(); say(msg, n + " old request" + (n === 1 ? " was" : "s were") + " cancelled automatically and the count returned.", "ok"); } }).catch(() => {});
     } catch (_) {
       say(msg, "Could not load bookings. Check that the Firestore rules from SETUP.md are published.", "error");
     }

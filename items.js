@@ -94,7 +94,9 @@
     const c = mk("article", "lst-card");
     c.appendChild(gallery(l.photos, l.name));
     const body = mk("div", "lst-body");
-    body.appendChild(mk("h3", "", l.name));
+    const nm = mk("h3", "", l.name);
+    nm.setAttribute("translate", "no");   // text typed by the provider stays as typed
+    body.appendChild(nm);
     const tags = mk("div", "lst-tags");
     if (l.type === "food") {
       tags.appendChild(badge(l.veg ? "Veg" : "Non-veg", l.veg ? "veg" : "nonveg"));
@@ -109,7 +111,7 @@
       if (l.size) tags.appendChild(badge(l.size));
     }
     body.appendChild(tags);
-    if (l.description) body.appendChild(mk("p", "lst-desc", l.description));
+    if (l.description) { const ds = mk("p", "lst-desc", l.description); ds.setAttribute("translate", "no"); body.appendChild(ds); }
     const where = [l.area, l.city].filter(Boolean).join(", ");
     if (l.type === "property" && where) body.appendChild(mk("p", "note", "Location: " + where));
     if (l.km !== undefined) body.appendChild(mk("p", "note", "About " + l.km.toFixed(1) + " km from you"));

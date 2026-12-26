@@ -54,7 +54,7 @@
         <dl class="ct-sum">
           <div><dt>Items</dt><dd id="ct-sub">₹0</dd></div>
           <div><dt>Delivery</dt><dd id="ct-fee">Set your location</dd></div>
-          <div class="ct-total"><dt>Total to pay on delivery</dt><dd id="ct-total">₹0</dd></div>
+          <div class="ct-total"><dt>Total</dt><dd id="ct-total">₹0</dd></div>
         </dl>
         <p class="note" id="ct-fee-note"></p>
 
@@ -64,6 +64,9 @@
           <input id="ct-name" name="name" type="text" autocomplete="name" required />
           <label for="ct-phone">Phone number</label>
           <input id="ct-phone" name="phone" type="tel" autocomplete="tel" required />
+          <label for="ct-email">Email (optional, for order updates and your invoice)</label>
+          <input id="ct-email" name="email" type="email" autocomplete="email" />
+
           <label for="ct-address">Full delivery address</label>
           <textarea id="ct-address" name="address" rows="3" required></textarea>
           <label for="ct-landmark">Landmark (optional)</label>
@@ -82,7 +85,12 @@
           <label for="ct-notes">Notes for the delivery (optional)</label>
           <textarea id="ct-notes" name="notes" rows="2" maxlength="300"></textarea>
 
-          <p class="note">Payment: cash on delivery. The provider will confirm the expected delivery date and time, and you can see it under My orders.</p>
+          <fieldset class="pay-pick" id="ct-pay">
+            <legend>How would you like to pay?</legend>
+            <label class="check" id="ct-pay-online-l"><input type="radio" name="method" value="online" checked /> Pay online (UPI, card, net banking)</label>
+            <label class="check"><input type="radio" name="method" value="cod" /> Cash on delivery</label>
+          </fieldset>
+          <p class="note">The delivery charge is worked out again, exactly, when you place the order. You will see the final total before you pay. The provider will confirm the expected delivery date and time, and you can see it under My orders.</p>
           <button type="submit" class="btn" id="ct-place">Place order</button>
           <p id="ct-status" class="form-status" role="status" aria-live="polite"></p>
         </form>
@@ -107,12 +115,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
   <script src="auth.js"></script>
   <script src="locations.js"></script>
   <script src="shop.js"></script>
+  <script src="lite.js"></script>
   <script src="map.js"></script>
   <script src="common.js"></script>
   <script src="cart.js"></script>
   <script src="chatbot.js"></script>
+  <script src="i18n.js"></script>
 </body>
 </html>
